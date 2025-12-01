@@ -24,10 +24,11 @@
 4. 生成结果在 `./packages` 下：
    - `packages/<pkg>/messages/*.ets`、`enums/*.ets`、`services/*.ets`
    - `packages/<pkg>/index.ets`（聚合导出）
-   - 运行时被复制到 `packages/protobuf-core/`，所有生成文件按相对路径导入：
-     ```ts
-    import { Writer, Reader } from '../protobuf-core'
-     ```
+   - 运行时被复制到 `packages/protobuf-core/`；示例导入：
+
+```ts
+import { Writer, Reader } from '../protobuf-core'
+```
 
 ## HarmonyOS 集成指南
 将生成产物引入你的 HarmonyOS ArkTS 项目，有两种常见方式：
@@ -37,15 +38,16 @@
    - `entry/src/main/ets/protobuf-core/`（复制 `packages/protobuf-core/*`）
    - `entry/src/main/ets/pb/`（复制你生成的包目录，如 `packages/user/`、`packages/google/` 等）
 2. 在 ArkTS 代码中按相对路径导入并使用：
-  ```ts
-  import { Writer, Reader } from '../protobuf-core'
-  import { UserLoginResponse } from '../pb'
-   const w = new Writer()
-   const buf = UserLoginResponse.encode(UserLoginResponse.create({
-     sessionId: 'x', userPrivilege: 'y', isTokenType: false, formatTimestamp: 0n
-   }), w).finish()
-   const decoded = UserLoginResponse.decode(new Reader(buf))
-   ```
+
+```ts
+import { Writer, Reader } from '../protobuf-core'
+import { UserLoginResponse } from '../pb'
+const w = new Writer()
+const buf = UserLoginResponse.encode(UserLoginResponse.create({
+  sessionId: 'x', userPrivilege: 'y', isTokenType: false, formatTimestamp: 0n
+}), w).finish()
+const decoded = UserLoginResponse.decode(new Reader(buf))
+```
 
 ### 方式 B：单独模块/库
 - 将 `packages/` 作为独立模块（或库工程）引入，并在应用模块中通过路径或别名导入。
@@ -197,23 +199,5 @@ npx arkpb-gen --in ./protos --out ./packages --int64 bigint --docs on --json on 
 # 自定义运行时目录名
 npx arkpb-gen --in ./protos --out ./packages --int64 bigint --runtime-dir protobuf-core
 ```
-
-## 开源发布流程（指南）
-- 添加许可证：已提供 `LICENSE`（MIT）并在 `package.json` 标注
-- 添加社区文档：`CONTRIBUTING.md`、`CODE_OF_CONDUCT.md`、`SECURITY.md`、`CHANGELOG.md`
-- 初始化 Git 并推送到远端（GitHub/Gitee 等）：
-  ```sh
-  git init
-  git add -A
-  git commit -m "chore: open source init"
-  git remote add origin <repo-url>
-  git push -u origin master
-  ```
-- 发布到 npm（可选）：
-  ```sh
-  npm login
-  npm publish --access public
-  ```
-
 ---
 如需将生成过程集成到你的构建流水线，可在工程脚本中调用上述命令并自动拷贝到 ArkTS 项目模块下。若需要进一步的使用示例或问题定位，请在 Issues 中反馈。

@@ -13,14 +13,20 @@
     "url": "https://gitcode.com/xiaofenger_705/protobuf-arkts-generator/issues"
   },
   "homepage": "https://gitcode.com/xiaofenger_705/protobuf-arkts-generator",
-  "keywords": ["protobuf", "ArkTS", "HarmonyOS", "codegen", "ets"],
+  "keywords": [
+    "protobuf",
+    "ArkTS",
+    "HarmonyOS",
+    "codegen",
+    "ets"
+  ],
   "author": "protobuf-arkts-generator contributors",
   "scripts": {
     "gen": "node ./src/generator/arkpb-gen.js --in ./protos --out ./packages --int64 bigint",
     "arkts:check": "node ./scripts/arkts-check.js"
   },
   "bin": {
-    "arkpb-gen": "./src/generator/arkpb-gen.js"
+    "arkpb-gen": "src/generator/arkpb-gen.js"
   },
   "files": [
     "src/generator",

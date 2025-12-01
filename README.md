@@ -1,5 +1,10 @@
 # HarmonyOS ArkTS Protobuf 生成器
 
+![npm version](https://img.shields.io/npm/v/protobuf-arkts-generator)
+![npm downloads](https://img.shields.io/npm/dm/protobuf-arkts-generator)
+![license](https://img.shields.io/badge/license-MIT-green)
+![node](https://img.shields.io/badge/node-%3E%3D16-brightgreen)
+
 为 HarmonyOS ArkTS 项目生成纯 ArkTS 的 Protobuf 代码（消息、枚举、服务存根），内置轻量运行时，不依赖第三方库，开箱即用。
 
 - 强类型：64 位整型可选 `bigint|number`

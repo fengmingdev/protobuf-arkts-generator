@@ -1,0 +1,65 @@
+
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbAccount";
+
+import "msg.proto";
+import "types.proto";
+
+message EqIiAdminKickoutQuery{
+    int64 disable = 4 [jstype=JS_STRING]; //disable util this time, max.int64: destroy, max.int64 - 1: disable forever
+    string msg = 5;//why
+    bool clearData = 6;//clear user data
+}
+
+//消息推送
+message ApnsMessageQuery{
+    MsgMessage msg = 1;//消息
+    repeated ApnsUserTokenInfo infos = 2; //token 等信息
+    int64 gid = 3 [jstype=JS_STRING]; //群id
+}
+
+message ApnsMessageQueryResponse{
+
+}
+
+message ApnsUserTokenInfo{
+    string token = 1; //厂商推送token
+    DeviceFirms firm = 2; //厂商
+    int64 uid = 3 [jstype=JS_STRING]; //用户id
+}
+
+
+//用户测试
+message UserPushTestQuery{
+    MsgMessage msg = 1;
+}
+
+message UserPushTestQueryResponse{
+
+}
+
+message CheckAccountQuery{
+
+}
+message CheckAccountQueryResponse{
+    repeated int64 uids=1;
+    bool checkAccount = 2;
+}
+
+//企业后台登录客服系统
+message CsTokenLoginQuery{
+    
+}
+
+message CsTokenLoginQueryResponse{
+    int64 uid = 1 [jstype=JS_STRING];//管理员id
+    string token = 2; //登录成功 token
+    string nickName = 3; //昵称
+    string avatar = 4; //头像
+    string userName = 5; //用户名
+}

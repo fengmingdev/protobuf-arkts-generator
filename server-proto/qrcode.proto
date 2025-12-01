@@ -1,0 +1,52 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbQrcode";
+
+import "msg.proto";
+
+enum QrCodeUrlTypes{
+  QCUT_None  = 0;
+  QCUT_User  = 1;//个人
+  QCUT_Group = 2;//群
+  QCUT_Login = 3;//登录
+  QCUT_AdminLogin = 4;//管理员登录
+}
+message QrCOdeInfo{
+  string realm = 1;//二维码所属的域
+  string key = 2;//二维码对应的key
+}
+message QrCodeUrlInfo{
+  QrCodeUrlTypes t = 1;
+  int64 ctm = 2 [jstype=JS_STRING];//创建时间
+  MsgAddress creator = 3;//创建人
+  int64 id = 4;//uid or group-id
+}
+message QrCodeUrlQuery{
+  QrCodeUrlTypes t = 1;
+  int64 id = 2;
+}
+
+message QrCodeUrlQueryResponse{
+  bytes data = 1;
+  string Realm = 2;
+}
+
+message QrCodeUrlCheckQuery{
+  bytes data = 1;
+}
+
+message QrCodeUrlCheckQueryResponse{
+  QrCodeUrlInfo data = 1;
+  string realm = 2;
+}
+
+enum QrCodeOp{
+  QRO_None = 0;
+  QRO_User = 1;//人
+  QRO_Group = 2;//群
+  QRO_Login = 3;//登录
+}

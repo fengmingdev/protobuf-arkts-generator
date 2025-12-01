@@ -1,0 +1,819 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbOrder";
+
+import "product.proto";
+import "meta.proto";
+import "platform.proto";
+
+enum OrderFrom{
+  POF_None = 0;
+  POF_Official = 1;//官网
+  POF_Company = 2;//企业后台
+}
+
+//订单大类
+enum PayOrderType{
+  POT_Order = 0;//订单类型
+  POT_Auth = 1;//企业认证类型
+}
+
+enum OrderType{
+  ORT_None = 0;
+  ORT_Renew = 1;//续费
+  ORT_New = 2;//新订购
+  ORT_Up = 3;//升级
+  ORT_Auth = 4;//企业认证
+}
+enum OrderState{
+  ORS_None = 0;
+  ORS_WaitPay = 0x1;//待支付
+  ORS_PaidUnConfirm = 0x2;//已支付待确认
+  ORS_Finish = 0x4;//已完成
+  ORS_Close = 0x8;//已关闭
+  ORS_WaitRefund = 0x10;//退款中
+  ORS_RefundFailed = 0x20;//退款失败
+  ORS_Refund = 0x40;//已退款
+  ORS_FinishWaitInvoice = 0x80;//已完成待开票，仅查询使用状态
+  ORS_FinishNoInvoice = 0x100;//已完成不需要开票
+  ORS_FinishHasInvoice = 0x200;//已完成已开票
+  ORS_ReAbnormalWaitRefund = 0x400;//对账异常待退款
+
+}
+enum PayType{
+  PAYT_None = 0;
+  PAYT_Wechat = 1;//微信
+  PAYT_Ali = 2;//支付宝
+  PAYT_Account= 3;//对公账户
+  PAYT_Auto = 4;//试用订单自动完成
+}
+enum OrderOperateType{
+  OOT_None = 0;
+  OOT_ChangePrice = 1;//修改费用信息
+  OOT_AddRemark = 2;//添加备注
+  OOT_UploadEvidence = 3;//上传支付凭证
+  OOT_ClosedOrder = 4;//关闭订单
+  OOT_CreateRefund = 5;//发起退款
+  OOT_ConfirmRefund = 6;//确认退款
+  OOT_RejectRefund = 7;//拒绝退款
+  OOT_Pay = 8;//支付成功（在线支付）
+  OOT_CancelRefund = 9;//取消退款
+  OOT_Reconciliation = 10;//对账
+  OOT_ReconciliationSuccess = 11;//支付成功（对账完成）
+  OOT_ReconciliationFaile = 12;//支付失败（对账异常）
+}
+
+
+//购买的商品
+message BuyGoods{
+  Product product = 1;//商品
+  int64 num = 2;//数量
+  int64 relatedDeadline = 3;//席位续费时需要，本来的到期时间
+  int64 payAmount = 4;//分，server写入
+  int64 productAmount = 5;//分 server写入
+  int64 duration = 6;//server使用
+  int64 deadline = 7;//续费使用，续到几号
+  int64 disAmount = 8;//server write
+  int64 couponDisAmount = 9;//优惠券折扣的金额
+  int64 upDisAmount = 10;//升级套餐折扣的金额
+  int64 changeDisAmount = 11;//改价折扣的金额
+  int64 worth = 12;
+  ProductDurationSku sku = 13;
+}
+//订单商品列表
+message OrderGoods{
+  repeated BuyGoods goods= 1;
+}
+enum DiscountType{
+  DIST_None = 0;
+  DIST_Change = 1;//改价
+  DIST_Coupon = 2;//优惠券
+  DIST_Deduction = 3;//旧套餐抵扣
+}
+
+//优惠
+message Discount{
+  DiscountType distype = 1;//优惠方式
+  int64 disAmount = 2;//优惠金额
+  string detail = 3;//明细
+}
+message OrderDiscount{
+  repeated Discount discount = 1;//优惠明细
+  int64 disAmount = 2;//优惠金额
+}
+//订单
+message Order{
+  string orderNo  = 1;//单号
+  int64 cid = 2;//公司id
+  int32 from = 3;//来源 1-官网2-公司
+  OrderType otype = 4;//订单类型
+  OrderGoods goods = 5;//商品信息
+  OrderDiscount discount = 6;//优惠信息
+  int64 orderAmount = 7;//订单金额
+  int64 payAmount = 8;//支付金额
+  int64 disAmount = 9;//优惠金额
+  PayType payType = 10;//支付方式
+  string transId = 11;//三方单号
+  repeated MsgMetaMediaInfo payEvidence = 12;//支付凭证
+  string payRemark = 13;//支付备注
+  OrderState state = 14;//订单状态
+  int64 ptm = 15;//支付时间
+  int64 ctm = 16;//创建时间
+  int64 closeTm = 17;//关闭时间
+  string closeReason = 18;//关闭原因
+  string gids = 19;//商品id
+  bool invoice = 20;//是否开了发票
+  string cname = 21;//企业名称
+  string phone = 22;//管理员手机号
+  string product = 23;//购买的商品名称,以逗号分隔
+  int64 applyRefundTm = 24;//申请退款时间
+  int64 refundTm = 25;//退款时间
+  string contract = 26;//合同链接
+  repeated string productArray = 27;//购买的商品名称数组
+  bool canRefund = 28; //是否可以退款
+  InvoiceState invoiceState = 29;//发票状态
+  int64 etm = 30;//生效时间，续费订单才有
+  string reAbnomalReason = 31;//对账异常原因
+}
+//下单
+message CreateOrderQuery{
+  repeated BuyGoods goods= 2;//购买的产品
+  repeated int64 cids = 3;//使用的优惠券id
+  OrderType otype = 4;//订单类型
+  bool preview = 5;//预览
+  bool force = 6;//是否强制下单
+  bool platformServer = 7;//使用平台服务器
+  bool checkUnPay = 8;//检查未支付订单
+  string orderNo = 9;//如果有订单号
+  bool dutySign = 10;//是否签署
+}
+
+message CreateOrderQueryResponse{
+  string orderNo = 1;//订单号
+  int64 unClose = 2;//未关闭订单数量
+  string orderKey = 3;//识别码
+  repeated BuyGoods goods = 4;//商品信息
+  OrderDiscount discount = 6;//优惠信息
+  int64 payAmount = 7;//支付金额
+}
+//预支付下单
+message PrePayOrderQuery{
+  string orderNo = 1;//订单号
+  PayType payType = 2;//支付方式
+  repeated MsgMetaMediaInfo payEvidence = 3;//支付凭证
+  string transId = 4;//三方单号
+  string payRemark = 5;//付款备注
+  bool mobile = 6;//是否手机端支付
+}
+message PrePayOrderQueryResponse{
+  string prePayInfo = 1;//预支付所需
+}
+
+//支付检查
+message PayCheckQuery{
+  string orderNo = 1;//订单号
+  repeated MsgMetaMediaInfo payEvidence = 2;//支付凭证
+  string payRemark = 3;//对公转账备注
+  string transId = 4;//付款单号
+}
+message PayCheckQueryResponse{
+  bool payOk = 1;//是否支付过
+  OrderState orderState = 2;//当前订单状态
+}
+//订单申请退款
+message OrderRefundApplyQuery{
+  string orderNo = 1;//订单号
+  string refundReason = 2;//退款原因
+}
+message OrderRefundApplyQueryResponse{
+
+}
+//订单详情
+message OrderDetailQuery{
+  string orderNo = 1;//订单号
+}
+message OrderDetailQueryResponse{
+  Order info = 1;//订单信息
+}
+message ProductSuccessPayEvent{
+    string orderNo = 1;
+    string tansId = 2;
+    PayType payType = 3;
+    bool platformServer = 4;//使用托管服务器
+}
+enum RefundState{
+  RES_None = 0;
+  RES_Refund = 1;//可退款
+  RES_NotRefund = 2;//不可退款
+  RES_HasRefund = 3;//已有退款记录的
+}
+//最近的订单
+message CompanyLastOrderQuery{
+
+}
+//席位订单
+message CompanySeatOrder{
+  int64 seat = 2;
+  int64 deadline = 3;
+}
+message CustomerSeatOrder{
+  int64 customerSeat = 2;
+  int64 deadline = 3;
+}
+message CompanyLastOrderQueryResponse{
+  Order order = 1;
+  int64 deadline = 2;//到期时间
+  int64 duration = 3;//购买时长
+  int64 productAmount = 4;//产品费用
+  repeated CompanySeatOrder seatOrder = 5;//席位产品
+  int64 left = 6;//剩余个数
+  int64 worth = 7;//企业当前套餐价值金额
+  Order smOrder = 8;//服务器订单
+  repeated Order cloudOrders = 9;//当前有效的云盘空间订单
+  int64 leftCustomer = 10;//剩余客户席位个数
+  repeated CustomerSeatOrder customerSearOrder = 11;
+}
+message CompanyOrderListQuery{
+  string orderNo = 2;//单号
+  int64 start = 3;//起始时间
+  int64 end = 4;//结束时间
+  int64 skip = 5;
+  int64 limit = 6;
+  int64 gid = 7;//商品id
+  RefundState refundState = 8;//状态
+  bool export = 9;//导出
+}
+message CompanyOrderListQueryResponse{
+  int64 total = 1;//总数
+  repeated Order list = 2;
+  string exportData = 3;//导出数据
+}
+//订单关闭
+message OrderCloseQuery{
+  string orderNo = 1;//订单号
+  string reason = 2;//原因
+}
+message OrderCloseQueryResponse{
+
+}
+
+message OrderOperateLog{
+  int64 lid = 1;//日志id
+  string name = 2;//操作者
+  int64 ctm = 3;//操作时间
+  OrderState state = 4;//订单状态
+  OrderOperateType action = 5;//操作类型
+  string remark = 6;//备注信息
+  OrderState nowState = 7;//当前状态
+}
+
+message PlatformOrderListQuery{
+  int64 limit = 1;//拉取条数
+  int64 skip = 2;//起始位置
+  string orderNo = 3;//订单编号
+  string phone = 4;//用户手机号
+  string cname = 5;//企业名称
+  int64 startTime = 6;//开始时间
+  int64 endTime = 7;//截止时间
+  OrderType type = 8;//订单类型
+  OrderFrom from = 9;//订单来源
+  OrderState state = 10;//订单状态
+  repeated int64 pids = 11;//产品id
+  repeated OrderState states = 12;
+  repeated int64 types = 13;//订单类型
+}
+
+message PlatformOrderListQueryResponse{
+  int64 total = 1;//总数
+  repeated Order data = 2;//订单信息
+}
+
+message PlatformOrderGetQuery{
+  string orderNo = 1;//订单号
+}
+
+enum PlatformOrderCheckType{
+  POCT_None = 0;
+  POCT_ChangePrice = 1;//改价
+  POCT_Close = 2;//关闭订单
+  POCT_Upload = 3;//上传支付凭证
+  POCT_Remark = 4;//备注订单
+  POCT_Refund = 5;//发起退款
+}
+message GoodsChangePrice{
+  int64 pid = 1;
+  int64 disAmount = 2;
+}
+message PlatformOrderCheckQuery{
+  string orderNo = 1;//订单id
+  PlatformOrderCheckType type = 2;//订单操作方式
+  int64 disAmount = 3;//优惠金额
+  string TransId = 4;//付款单号
+  int64 ptm = 5;//付款时间
+  repeated MsgMetaMediaInfo payEvidence = 6;//付款凭证
+  string payRemark = 7;//付款备注
+  string closeRemark = 8;//关闭备注
+  string remark = 9;//管理员备注订单
+  string refundRemark = 10;//退款备注
+  repeated GoodsChangePrice changPriceDetail = 11;//改价详情
+}
+
+message PlatformOrderCheckQueryResponse{
+}
+
+message PlatformOrderGetQueryResponse{
+  Order order = 1;//订单信息
+  repeated OrderOperateLog logs = 2;//订单操作日志
+  Refund refund = 3;//退款信息
+  Invoice invoice = 4;//发票信息
+  string orderKey = 5;
+  repeated string creditCodeList = 6;//企业信用代码
+}
+
+//导出购买力数据
+message ExportPurchasePowerQuery{
+  repeated int64 ids = 1;//订单id
+  int64 startTime = 2;//开始时间
+  int64 endTime = 3;//截止时间
+  OrderState state = 4;//订单状态
+  string product = 5;//产品名称
+}
+
+message ExportPurchasePowerQueryResponse{
+  string data = 1;
+}
+
+message Reconciliation{
+  string orderNo = 1;//订单编号
+  int64 payAmount = 2;//支付金额
+  PayType type = 3;//支付方式
+  int64 payTime = 4;//支付时间
+  string uname = 5;//对账人员
+  int64 rtm = 6;//对账时间
+  ReconciliationState state = 7;//状态
+  string transId = 8;//三方单号
+  repeated MsgMetaMediaInfo payEvidence = 9;//支付凭证
+  string payRemark = 10;//支付备注
+  OrderState orderState = 12;//订单状态
+  int64 id = 13;//对账信息id
+  string remark = 14;//对账备注
+  OrderRefundType refundType = 15;//退款方式
+  string refundTransId = 16;//退款三方单号
+  int64 refundTm = 17;//退款时间
+  repeated MsgMetaMediaInfo refundEvidence = 18;//退款凭证
+  string refundRemark = 19;//退款备注
+  string cname = 20;//企业名称
+  InvoiceState invoiceState =21;//发票状态
+  string authPayAccount = 22;//认证的付款账号
+  string authPayBank = 23;//认证的付款银行
+  string authPayTransId = 24;//认证交易流水号
+  string authPayUser = 25;//认证的付款人
+  string orderKey = 26;//识别码
+}
+
+message ReconciliationListQuery{
+  int64 limit = 1;
+  int64 skip = 2;
+  string orderNo = 3;//订单编号
+  int64 lPrice = 4;//订单最小金额
+  int64 rPrice = 5;//订单最大金额
+  ReconciliationState state = 6;//对账状态
+  PayOrderType type = 7;//列表类型
+  string cname = 8;//企业名称
+  string transId = 9;//业务单号
+  string orderKey = 10;//识别码
+}
+
+message ReconciliationListQueryResponse{
+  int64 total = 1;//总数
+  repeated Reconciliation data = 2;//对账信息
+}
+
+message ReconciliationGetQuery{
+  int64 id = 1;//对账信息id
+}
+
+message ReconciliationGetQueryResponse{
+  Reconciliation data = 1;//对账信息
+}
+
+message ReconciliationCheckQuery{
+  int64 id = 1;//订单编号
+  ReconciliationState state = 2;//对账状态
+  OrderRefundType type = 3;//退款方式
+  string remark = 4;//对账备注
+  string refundTransId = 5;//退款三方服务单号
+  int64 tm = 6;//退款时间
+  repeated MsgMetaMediaInfo evidence = 7;//退款凭证
+  string authPayAccount = 8;//认证的付款账号
+  string authPayBank = 9;//认证的付款银行
+  string authPayTransId = 10;//认证交易流水号
+  string authPayUser = 11;//认证的付款人
+}
+
+message ReconciliationExportQuery{
+  repeated int64 ids = 1;//对账信息id
+  string orderNo = 2;//订单编号
+  int64 lPrice = 3;//订单最小金额
+  int64 rPrice = 4;//订单最大金额
+  ReconciliationState state = 5;//对账状态
+  PayOrderType type = 6;//列表类型
+  string cname = 7;//企业名称
+  string transId = 8;
+  string orderKey = 9;
+}
+
+message ReconciliationExportQueryResponse{
+  string data = 1;//导出信息
+}
+
+message ReconciliationCheckQueryResponse{
+}
+
+enum PlatformRefundState{
+  PFRS_None = 0;
+  PFRS_NotChecked = 1;//待处理
+  PFRS_Rejected = 2;//已拒绝
+  PFRS_Checked = 3;//已处理
+}
+
+//退款来源
+enum RefundFrom{
+  RAF_None = 0;
+  RAF_Client = 1;//客户申请
+  RAF_Platform = 2;//平台申请
+  RAF_ReAbnormal = 3;//对账异常
+}
+
+enum OrderRefundType{
+  POR_None = 0;
+  POR_Transform = 1;//对公转账
+  POR_Back = 2;//原路返回
+}
+
+
+enum InvoiceType{
+  BIT_None = 0;
+  BIT_Normal = 2;//增值税普通发票
+  BIT_Special = 4;//增值税专用发票
+}
+
+enum BusinessInvoiceWay{
+  BIW_None = 0;
+  BIW_Electric = 2;//电子发票
+  BIW_Paper = 4;//纸质发票
+}
+message BusinessInvoiceInfo{
+  string title = 1;//发票抬头
+  string creditCode = 3;//统一社会信用代码
+  string bank = 4;//基本开户银行
+  string bankNumber = 5;//基本开户行账号
+  string location = 6;//企业注册地址
+  string phone = 7;//企业注册电话
+  int64 id = 8;//
+  int64 cid = 9;//公司id
+  int64 ctm = 10;
+  int64 mtm = 11;
+  bool default = 12;//默认
+}
+message Invoice{
+  int64 cid = 1;//所属公司id
+  string fromName = 2;//开票方
+  string fromCode = 3;//开票方社会信用码
+  string title = 4;//抬头
+  string creditCode = 5;//抬头对应的社会信用码
+  InvoiceType itype = 6;//发票类型
+  int64 amount = 7;//发票金额分
+  BusinessInvoiceWay iclass = 8;//发票性质
+  string remark = 9;//备注
+  string cRemark = 10;//商户公司备注
+  InvoiceState state = 11;
+  string express = 12;//物流公司
+  string express_no = 13;//物流单号
+  string link = 14;//下载链接
+  int64 ctm = 15;//申请时间
+  int64 mtm = 16;//最后更新时间
+  string address = 17;//公司地址
+  string email = 18;//邮箱
+  string reason = 19;//拒绝原因
+  string orderNo = 20;//订单号
+  int64 id = 21;//发票id
+  int64 ptm = 22;//订单付款时间
+  string phone = 23;//管理员手机号
+  string cname = 24;//关联企业名称
+  ReceiveMsg receive = 25;//收货信息
+}
+
+message SaleStatisticQuery{
+  int64 limit = 1;//拉取条数
+  int64 skip = 2;//起始位置
+  int64 startTime = 3;//下单起始时间
+  int64 endTime = 4;//下单截止时间
+  string product = 5;//产品名
+  SaleStatisticState state = 6;//筛选订单状态
+  int64 saleCate = 7;//0-全部，1-实际销售 2-认证转账 3-试用
+  repeated SaleStatisticState states = 8;//多状态筛选
+}
+
+enum SaleStatisticState{
+  SSS_None = 0;
+  SSS_WaitPay = 1;//待支付
+  SSS_PaidUnConfirm = 2;//已支付待确认
+  SSS_FinishWaitInvoice = 3;//已完成待开票
+  SSS_FinishInvoiced = 4;//已完成已开票
+  SSS_Close = 5;//已关闭
+  SSS_WaitRefund = 6;//退款中
+  SSS_Refund = 7;//已退款
+}
+
+message SaleStatisticQueryResponse{
+  int64 total = 1;//总数
+  repeated Order data = 2;//订单信息
+}
+
+message SaleStatisticExportQuery{
+  int64 startTime = 1;//下单起始时间
+  int64 endTime = 2;//下单截止时间
+  string product = 3;//产品名
+  SaleStatisticState state = 4;//筛选订单状态
+  repeated string orderNos = 5;//订单号
+  int64 saleCate = 6;//
+  repeated SaleStatisticState states = 7;//多选状态
+}
+
+message SaleStatisticExportQueryResponse{
+  string data  = 1;//导出数据
+}
+
+message Refund{
+  int64 rid = 1;//退款id
+  string orderNo = 2;//订单编号
+  string cname = 3;//企业名称
+  string phone = 4;//管理员账号
+  int64 refundAmount = 5;//退款金额
+  OrderState state = 6;//退款处理状态
+  int64 ctm = 7;//申请时间
+  int64 rtm = 8;//退款时间
+  int64 payAmount = 9;//订单支付金额
+  RefundFrom from = 10;//退款来源
+  string refundAname = 11;//平台退款申请人名称
+  string checkAname = 12;//处理人名称
+  OrderRefundType type = 13;//退款方式
+  string refundTransId = 14;//退款三方服务单号
+  repeated MsgMetaMediaInfo refundEvidence = 15;//退款凭证
+  string remark = 16;//拒绝退款原因/退款备注
+  int64 otm = 17;//订单创建时间
+  int64 mtm = 18;//最后处理时间
+  string refundReason = 19;//退款原因
+  string product = 20;//产品信息
+  int64 ptm = 21;//支付时间
+  PayType payType = 22;//支付方式
+  OrderType otype = 23;//订单类型
+  int64 num = 24;//购买年数
+  string transId = 25;//三方单号
+  int64 duration = 26;//购买时长
+}
+
+message PlatformOrderRefundListQuery{
+  int64 limit = 1;//拉取条数
+  int64 skip = 2;//起始位置
+  string orderNo = 3;//订单编号
+  int64 startTime = 4;//申请退款起始时间
+  int64 endTime = 5;//申请退款截止时间
+  OrderState state = 6;//退款处理状态
+  PayOrderType type = 7;//类型
+  string cname = 8;//企业名称
+  string transId = 9;
+}
+
+message PlatformOrderRefundListQueryResponse{
+  int64 total = 1;//总数
+  repeated Refund data = 2;//退款信息
+  int64 all = 3;//全部申请数量
+  int64 wait = 4;//待处理申请数量
+  int64 checked = 5;//已处理申请数量
+  int64 failed = 6;//已拒绝申请数量
+}
+
+message PlatformOrderRefundGetQuery{
+  int64 rid = 1;//退款id
+}
+
+message PlatformOrderRefundGetQueryResponse{
+  Refund data = 2;//退款信息
+}
+
+message PlatformOrderRefundCheckQuery{
+  int64 rid = 1;//退款id
+  OrderState state = 2;//退款状态
+  OrderRefundType type = 3;//退款方式
+  string refundTransId = 4;//退款三方服务单号
+  int64 tm = 5;//退款到账时间
+  repeated MsgMetaMediaInfo evidence = 6;//退款凭证
+  string remark = 7;//退款备注/拒绝原因
+}
+
+message PlatformOrderRefundCheckQueryResponse{
+}
+
+message PlatformOrderRefundExportQuery{
+  repeated int64 ids = 1;//退款申请id
+  string orderNo = 2;//订单编号
+  int64 startTime = 3;//申请退款起始时间
+  int64 endTime = 4;//申请退款截止时间
+  OrderState state = 5;//退款处理状态
+  PayOrderType type = 6;
+  string cname = 8;//企业名称
+  string transId = 9;
+}
+
+message PlatformOrderRefundExportQueryResponse{
+  string data = 1;//导出数据
+}
+
+message OrderCancelRefundQuery{
+  string orderNo = 1;//订单号
+}
+message OrderCancelRefundQueryResponse{
+
+}
+message OrderAmountChangeQuery{
+  string orderNo = 1;//订单号
+  int64 amount = 2;//优化金额分
+}
+message OrderAmountChangeQueryResponse{
+
+}
+
+enum InvoiceState{
+  INS_None = 0;
+  INS_Wait = 0x1;//待开票
+  INS_Open = 0x4;//已开票
+  INS_Reject= 0x8;//已驳回
+  INS_Cancel = 0x10;//已撤销
+}
+message CompanyInvoiceListQuery{
+  int64 start = 1;//开始
+  int64 end = 2;//结束
+  int64 skip = 3;
+  int64 limit = 4;
+}
+
+message CompanyInvoiceListQueryResponse{
+  int64 total = 1;
+  repeated Invoice list = 2;
+}
+
+message PlatformInvoiceListQuery{
+  int64 limit = 1;//拉取条数
+  int64 skip = 2;//起始位置
+  repeated InvoiceState state = 3;//需要的状态
+  string orderNo = 4;//订单编号
+}
+
+message PlatformInvoiceListQueryResponse{
+  int64 total = 1;//总数
+  repeated Invoice data = 2;//发票数据
+}
+
+message PlatformInvoiceExportQuery{
+  bool check = 1;//是否处理
+  string orderNo = 2;//订单编号
+  repeated string orderNos = 3;//单号集合
+}
+
+message PlatformInvoiceExportQueryResponse{
+  string data = 1;//导出信息
+}
+
+message PlatformInvoiceGetQuery{
+  int64 id = 1;//发票id
+}
+
+message ReceiveMsg{
+  string name = 1;//收件人姓名
+  string email = 2;//收件信箱
+  string phone = 3;//手机号
+  string address = 4;//收件地址
+}
+
+message PlatformInvoiceGetQueryResponse{
+  Invoice invoice = 1;//发票详情
+  Order order = 2;//基本信息
+}
+
+message OrderRefundCancelQuery{
+  string orderNo = 1;
+}
+message OrderRefundCancelQueryResponse{
+
+}
+
+enum InvoiceCheckType{
+  ICT_None = 0;
+  ICT_ModifyInvoice = 1;//修改开票信息
+  ICT_Finish = 2;//完成开票
+  ICT_Reject = 3;//驳回开票
+}
+
+message PlatformInvoiceCheckQuery{
+  int64 id = 1;//发票记录id
+  InvoiceCheckType ctype = 2;//处理方式
+  string title = 7;//发票抬头
+  InvoiceType itype = 5;//发票类型
+  string creditCode = 8;//代码
+  string reason = 10;//驳回原因
+  string link = 11;//电子发票链接
+}
+
+message PlatformInvoiceCheckQueryResponse{
+}
+
+message Express{
+  int64 id = 1;//快递id
+  string title = 2;//快递内容
+}
+message ExpressListQuery{
+}
+message ExpressListQueryResponse{
+  repeated Express express = 1;//快递列表
+}
+
+message InvoiceContent{
+  string content = 1;//开票内容
+  int64 num = 2;//数量
+  int64 rate = 3;//税率
+  int64 amount = 4;//金额分
+  string remark = 5;//备注
+}
+message InvoiceApplyQuery{
+  string orderNo = 1;//单号
+  BusinessInvoiceInfo info = 2;//发票信息
+  string email = 3;//邮箱
+  ReceiveMsg address = 4;//收货地址
+  InvoiceContent content = 5;//开票内容
+  InvoiceType itype = 6;//发票类型
+  BusinessInvoiceWay iclass = 8;//发票性质
+}
+
+message InvoiceApplyQueryResponse{
+
+}
+//下载合同
+message DownloadOrderContractQuery{
+  string orderNo =1;//订单号
+}
+message DownloadOrderContractQueryResponse{
+  string link = 1;//合同链接
+  string subscription = 2;//订阅服务协议链接
+}
+
+message BusinessInvoiceGetQuery{
+  int64 id = 1;//发票id
+}
+
+message BusinessInvoiceGetQueryResponse{
+  Invoice invoice = 1;//发票详情
+}
+
+message BusinessInvoiceCloseQuery{
+  int64 id = 1;//发票id
+}
+
+message BusinessInvoiceCloseQueryResponse{
+}
+
+message BusinessRefundListQuery{
+  int64 limit = 1;//拉取条数
+  int64 skip = 2;//起始位置
+  string orderNo = 3;//订单编号
+  int64 start = 4;//开始时间
+  int64 end = 5;//结束时间
+  bool export = 6;//是否导出
+}
+
+message BusinessRefundListQueryResponse{
+  int64 total = 1;//总数
+  repeated Refund data = 2;//退款记录数据
+  string exportData = 3;//导出数据
+}
+
+message BusinessRefundGetQuery{
+  int64 rid = 1;//退款记录id
+}
+
+message BusinessRefundGetQueryResponse{
+  Refund refund = 1;//退款记录数据
+}
+message SaasServerDeploy{
+  int64 uid = 1;
+  int64 cid = 2;
+}
+
+message TrailUpEvent{
+  int64 cid = 1;
+}

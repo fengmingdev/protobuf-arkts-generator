@@ -1,0 +1,1919 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbPlatform";
+
+import "meta.proto";
+import "msg.proto";
+import "types.proto";
+import "user.proto";
+import "version.proto";
+
+enum SmsUsage{
+  SU_None = 0;
+  SU_SignIn = 1;//登录
+  SU_SignUp = 2; //注册
+  SU_CompanyAudit = 3;//公司审核通过/驳回
+  SU_ServerDeadline = 4;//服务到期
+  SU_OrderClose = 5;//订单关闭
+  SU_ReconciliationSuccess = 6;//对账成功
+  SU_ReconciliationFailed = 7;//对账失败
+  SU_RefundSuccess = 8;//退款成功
+  SU_RefundFailed = 9;//退款失败
+  SU_MultiCompany = 10;//多企业
+  SU_CompanyDisable = 11;//企业封禁
+}
+enum CompanyState{
+  COMST_None = 0;
+  COMST_Enable = 0x1;//是否禁用(1-启用,0-禁用)
+  COMST_CanOut = 0x2;//可以外部沟通
+  COMST_Cancel = 0x4;//注销
+  COMST_Deploy = 0x8;//部署
+  COMST_UserLogind = 0x10;//企业有用户登录过，用于ip变更场景判断
+  COMST_LimitCdn = 0x20;//CDN限速
+  COMST_Abnormal = 0x40;//高风险异常企业
+  COMST_BankVerify =0x80;//对公账户验证通过
+  COMST_ReviewReject = 0x100;//复审驳回状态
+  COMST_Risking = 0x200;//删除员工触发风控
+}
+enum PlatformFuncState{
+  PFS_None = 0;
+  PFS_On = 1;//上架
+  PFS_Off = 2;//下架
+}
+
+enum BusinessAuthState{
+  BAS_None = 0;
+  BAS_Authing = 1;//审核中
+  BAS_Pass = 2;//已通过
+  BAS_Reject = 3;//已驳回
+  BAS_WaitPay = 4;//待对公转账
+  BAS_Exp = 5;
+  BAS_Disable = 6;//封禁
+}
+
+//认证人类型
+enum AuthType{
+  AUT_Legal = 0;//法人
+  AUT_Agent = 1;//代理人
+}
+
+//企业申请信息
+message CompanyApply{
+  int64 id = 1 [jstype=JS_STRING];//申请id
+  string companyName = 2;//企业名称
+  string adminPhone = 3;//管理员电话
+  string adminName = 4;//管理员名称
+  int64 scale = 5;//员工规模id
+  int64 ctm = 6;//申请时间
+  string agentName = 7;  //代理人名称
+  string agentPhone = 8; //代理人电话号码
+  string AgentIdNumber = 9; //代理人身份证号
+  string businessLicense = 10; //营业执照
+  string idCardFront = 11;//身份证人像面
+  string idCardBack = 12;//身份证背面
+  string creditCode = 13;//统一社会信用代码
+  string location = 14;//企业所在地
+  string attorney = 15;//委托书
+  BusinessAuthState state = 16;//审核状态
+  int64 mtm = 17;//审核时间
+  string reason = 18;//被驳回原因
+  string auditName = 19;//审核人用户名
+  string scaleDesc = 20;//员工规模
+  string detailLocation = 21;//详细地址
+  string attorneyName = 22;//委托书名称
+  AuthType authType = 23;//认证人类型
+  string transId = 24;//单号
+  string legalIdCardFront = 25;//法人身份证人像面
+  string legalIdCardBack = 26;//法人身份证背面
+  string legalPhone = 27;//法人联系电话
+  string legalIdNumber = 28;//法人身份证号
+  int64 amount = 29;//企业认证金额
+  string legalName = 30;//法人姓名
+  ReconciliationState rstate = 31;//对账状态
+  int64 ptm = 32;//支付时间
+  string idCardHand = 33;//手持身份证照片
+  string legalIdCardHand = 34;//法人身份证照片
+  string refuseFiled = 35;//
+  string ipLocation = 36;//ip所在地址
+  int64 light = 37;//认证类型，1-轻度0-标准
+  int64 mr = 38;//1-机审通过 2-机审未通过
+  bool black = 39;//是否为黑名单中的信用代码
+  int64 fr = 40;//活体认证 1-通过 2-未通过
+  string faceImg = 41;//活体照片
+}
+
+enum ReconciliationState{
+  PRS_None = 0;
+  PRS_NotRe = 1;//未对账
+  PRS_Already = 2;//对账完成
+  PRS_Error = 3;//异常
+  PRS_Refund = 4;//冲正退款
+}
+
+message ListCompanyApplyQuery{
+  int64 skip = 1;
+  int64 limit = 2;
+  int64 id = 3;//申请id
+  string phone = 4;//管理员手机号
+  int64 startTime = 5;//开始时间
+  int64 endTime = 6;//结束时间
+  string name = 7;//企业名称
+  BusinessAuthState state = 8;//申请状态1审核中 2审核成功 3审核失败
+  int64 light = 9;//类型 传-1表示全部
+}
+
+message ListCompanyApplyQueryResponse{
+  int64 total = 1;//数据条数
+  repeated CompanyApply data = 2;
+}
+
+message PlatformCompanyApplyGetQuery{
+  int64 id = 1;
+  bool fromUser = 2;
+}
+
+message PlatformCompanyApplyGetQueryResponse{
+  CompanyApply data = 1;
+}
+message CompanyApplyFiled{
+  int64 id = 1;
+  string title = 2;
+  string value = 3;
+  repeated CompanyApplyFiled children = 4;
+}
+message AuditCompanyApplyQuery{
+  BusinessAuthState state = 1;//审核后状态
+  string refuse = 2;//拒绝原因id
+  int64 id = 3;//企业id
+  bool force = 4;//是否强制通过
+  repeated CompanyApplyFiled refuseFiled = 5;//拒绝的字段
+  int32 reauditCycle = 6;//复审周期 单位天 仅在审核后状态为通过时有效
+  bool auto = 7;//机审
+  bool black = 8;//拉黑名单
+  bool face = 9;//人脸验证通过
+  bool stopUse = 10;//阻止使用
+}
+
+message AuditCompanyApplyQueryResponse{
+  repeated string authPhone = 1;//认证申请账号
+  repeated string passPhone = 2;//已经通过申请账号
+}
+
+//手机验证码类型
+enum PhoneCodeType{
+  Code_Type_None = 0;
+  Code_Type_Client = 1;//1客户端验证码
+  Code_Type_Company = 2;//商务用户短信验证码
+  Code_Type_MultiCompany = 3;//多企业短信校验
+
+}
+
+message PhoneCodeQuery{
+  string phone = 1;//手机号
+  PhoneCodeType type = 2;//验证码类型
+}
+
+message PhoneCodeQueryResponse{
+}
+
+//行业信息查询请求
+message ListIndustryQuery{
+}
+
+//行业信息查询回复
+message ListIndustryQueryResponse{
+  repeated BasicIndustry data = 1;
+}
+
+
+message BasicIndustry{
+  string label = 1;//行业名称
+  int32 value = 2;//行业id
+  repeated BasicIndustry subIndustry = 3;//子行业列表信息
+}
+
+message ListRejectReasonQuery{
+}
+
+message ListRejectReasonQueryResponse{
+  repeated BasicReason data = 1;
+}
+
+message BasicReason{
+  int32 label = 1;//原因id
+  string value = 2;//原因信息
+}
+
+message ListScaleQuery{
+}
+
+message ListScaleQueryResponse{
+  repeated BasicScale data = 1;
+}
+
+message BasicScale{
+  string label = 1;//规模描述
+  int32 value = 2;//规模id
+}
+
+message ListAreaQuery{
+  int64 id = 1;//地区id
+}
+
+message ListAreaQueryResponse{
+  repeated BasicArea data = 1;
+}
+
+message BasicArea{
+  int64 id = 1;//地区id
+  string name = 2;//地区名称
+  repeated BasicArea children = 3;
+}
+
+enum CompanyUserOpt{
+  CUO_None = 0;
+  CUO_Entry = 1; //入职
+  CUO_Leave = 2; //离职
+  CUO_Edit = 3;//编辑
+}
+
+message CompanyUserEntryOrLeave{
+  string phone = 1;//手机号 入职员工手机号
+  int64 companyId = 2; //公司id
+  CompanyUserOpt opt = 3; //员工入职或离职
+  int64 uid = 4; //离职用户uid
+  string realn = 5;//用户名字
+  UserGender gender = 6;//用户性别
+  int64 handUid = 7;//资源或客户转交人
+}
+message CompanyUserEntryOrLeaveBatch{
+  repeated CompanyUserEntryOrLeave list = 1;
+  int64 companyId  = 2;//公司id
+  CompanyUserOpt opt = 3; //员工入职或离职
+  repeated UserLeaveSyncData data = 4;//离职时的备份数据，待用户重新入职后需更新数据
+  int64 subCid = 5;
+  int64 leaveType = 6;//离职类型 UserLeaveType
+}
+//公司入职或离职用户，上报至中心，请求响应数据为双方非对称加密
+message CompanyUserEntryOrLeaveQuery{
+  bytes query = 1; //CompanyUserEntryOrLeave
+}
+
+message CompanyUserEntryOrLeaveQueryResponse{
+  bytes data = 1;//CompanyUserEntryOrLeaveResponse
+}
+
+message CompanyUserEntryOrLeaveResponse{
+  int64 uid = 1; //用户uid
+  string phone = 2;//手机号
+  string realm = 3;//域
+  repeated UserLeaveSyncData data = 4;//离职时的备份数据，待用户重新入职后需更新数据
+}
+
+message CompanyUserEntryOrLeaveResponseBatch{
+  repeated CompanyUserEntryOrLeaveResponse list =1;
+  bool excess = 2;//是否超额
+  bool dangerFreeze = 3;//是否因为危险冻结超额
+}
+
+message CompanyUserPhoneModify{
+  int64 uid = 1; //用户id
+  string phone = 2; //手机号
+  string relan = 3;//姓名
+  UserGender gender = 4;//性别
+}
+
+//修改员工手机号
+message CompanyUserPhoneModifyQuery{
+  bytes query = 1; //CompanyUserPhoneModify
+}
+
+message CompanyUserPhoneModifyQueryResponse{
+
+}
+
+//员工注销
+message CompanyUserCancelQuery{
+  bytes query = 1; //CompanyUserPhoneCancel
+}
+
+message CompanyUserCancelQueryResponse{
+
+}
+
+message CompanyUserCancel{
+  int64 uid = 1;
+  string phone = 2;
+  string imei = 3;
+  string device = 4;
+  int64 realm = 5;
+}
+
+message DisplayCompanyModifyQuery{
+  string realm = 1; //域
+}
+
+message DisplayCompanyModifyQueryResponse{
+  bool updateSuccess = 1;//是否修改成功
+}
+
+message UserByPhoneQuery{
+  string phone = 1;
+}
+message CompanyUser{
+  int64 uid = 1;//用户id
+  string realm = 2;//域
+}
+message UserByPhoneQueryResponse{
+  repeated CompanyUser users = 1;
+}
+
+message UserFeedbackQuery{
+  string content = 1;//问题内容
+  string contact = 2;//联系方式
+  repeated string img = 3;//上传图片
+  string realm = 4;//域
+  string device = 5;//json 字符串 设备信息
+}
+
+message UserFeedbackQueryResponse{
+}
+
+message ListReportReasonQuery{
+}
+
+message ListReportReasonQueryResponse{
+  repeated BasicReason data = 1;
+}
+
+
+enum SendGroupMsgToCompanyHandler{
+  SGMH_None = 0;
+  SGMH_ToUser = 1;
+  SGMH_ToGroup = 2;
+  SGMH_ToGroupMember = 3;
+  SGMH_ToCompanyDefaultAdmin = 4;//公司主管理员
+}
+message SendGroupMsgToCompany{
+  int64 gid = 1;//群id
+  MTEventSubTypes event = 2;//事件
+  repeated int64 uids = 3;//成员
+  bytes query = 4;//事件query
+  repeated int32 flags = 5;//
+  OSys os = 6;//os
+  MsgAddress executor = 7;//操作人
+  SendGroupMsgToCompanyHandler handler =8;//
+  repeated int64 cids = 9;//通知的企业
+  bool sync = 10;
+}
+message SendGroupMsgToCompanyQuery{
+  bytes query = 1;//SendGroupMsgToCompany
+
+}
+message SendGroupMsgToCompanyQueryResponse{
+  repeated OSys online = 1;//在线系统
+}
+
+//外部群基本信息
+message OutsideGroupMsg{
+  int64 gid = 1;//群id
+  string name = 2;//群名称
+  int64 root = 3;//群主uid
+  int32 num = 4;//群成员数
+  repeated int64 uids = 5;//群用户id
+  repeated int64 admins = 6;//群管理员
+}
+
+//操作群事件
+message OutsideGroupOperateMsg{
+  string reason = 1;//封禁原因
+  int64 tm = 2;//封禁时间
+  repeated int64 gids = 3;//群id集合
+}
+
+//操作群返回内容
+message GroupOperateMsgResp{
+  repeated OutsideGroupMsg groupMsgs = 1;//基本群信息
+}
+
+message PunishGroupEvent{
+  repeated int64 adminUids = 1;//群管理员uid
+  repeated int64 uids = 2;//普通群成员uid
+  string warn = 3;//警告内容
+  int64 disable = 4;//封禁时间
+  string disableReason = 5;//封禁原因
+  repeated int64 gids = 6;//处罚的外部群id集合
+  int64 ctm = 7;//操作时间
+}
+
+message SendToCenterCompanyMsg{
+  repeated int64 gids = 1;//群id
+  MTEventSubTypes event = 2;//事件
+  bytes query = 4;//事件query
+  repeated int32 flags = 5;
+  OSys os = 6;//os
+  MsgAddress executor = 7;//操作人
+  string realm = 8;//域
+}
+message SendToCenterCompanyMsgQuery{
+  bytes query = 1;//SendToCenterCompanyMsg
+}
+message SendToCenterCompanyMsgQueryResponse{
+  bytes resp = 4;//返回内容
+}
+
+enum WorkOrderOperationType{
+  WOOT_None = 0;
+  WOOT_Submit = 1;//提交工单
+  WOOT_UserReply = 2;//用户回复
+  WOOT_CheckReply= 3;//处理回复
+  WOOT_Remark = 4;//添加内部备注
+  WOOT_Close = 5;//关闭工单
+  WOOT_Desc = 6;//追加问题描述
+  WOOT_FuncDeploy = 7;//功能部署
+}
+
+enum FuncDetail{
+  Func_None = 0;
+  Func_Basic = 0x1;//基础功能
+  Func_Contact = 0x2;//音视频通话
+  Func_DocPreView = 0x4;//文件预览
+  Func_TeamEdit = 0x8;//协同编辑
+  Func_EncodeTunnel = 0x10;//加密隧道
+}
+
+message FuncDeployContent{
+  FuncDetail func = 1;//功能
+  bool complete = 2;//是否部署完成
+}
+
+message CompanyFuncGetQuery{
+}
+
+message CompanyFuncGetQueryResponse{
+  int64 value = 1;//FuncDetail
+}
+
+message WorkOrder{
+  int64 wid = 1;//工单id
+  string number = 2;//工单号
+  int64 cid = 3;//公司id
+  string cname = 4;//公司名字
+  string qtype = 5;//问题类型
+  string desc = 6;//问题描述
+  string phone = 7;//联系手机号
+  string email = 8;//联系邮箱
+  string annex = 9;//附件
+  int64 ctm = 10;//提单时间
+  int32 status = 11;//工单状态 1-待处理 2-处理中 4-已完成
+  int64 mtm = 12;//最后处理时间
+  int64 aid = 13;//最后处理人
+  string aname = 14;//最后处理人
+  string uname = 15;//提单人姓名
+  repeated FuncDeployContent funcDeployContent = 16;//部署详情
+}
+
+message WorkOrderLog{
+  int64 lid =1;//记录id
+  int64 wid = 2;//工单id
+  int64 cid = 3;//公司id
+  int64 aid = 4;//平台人员id
+  string desc = 5;//回复
+  string annex = 6;//附件
+  int64 ctm = 7;//回复时间
+  string aname = 8;//处理人名称
+  PlatformQuestionState status = 9;//此时工单状态
+  string remark = 10;//内部备注
+  WorkOrderOperationType type = 11;//操作类型
+}
+
+//工单列表
+message PlatformWorkOrderListQuery{
+  int64 wid = 1;//单号
+  int64 startTime = 2;//起始日期
+  int64 endTime = 3;//结束日期
+  int64 limit = 4;
+  int64 skip = 5;
+  PlatformQuestionState status = 6;//工单状态
+  string number = 7;//工单号
+}
+message PlatformWorkOrderListQueryResponse{
+  int64 total = 1;
+  repeated WorkOrder data = 2;
+}
+
+enum UserFeedbackCheckStyle{
+  UFCS_None = 0;
+  UFCS_Helper = 1;//小助手通知
+  UFCS_ByMan = 2;//人工回复
+}
+
+message UserFeedbackEvent{
+  int64 ctm = 1;//反馈创建时间
+  string content = 2;//用户反馈内容
+  string notice = 3;//平台通知用户的内容
+}
+
+message UserFeedback{
+  int64 id = 1;//反馈id
+  string content = 2;//反馈内容
+  string contact = 3;//联系方式
+  repeated string img = 4;//上传的图片
+  int64 ctm = 5;//反馈时间
+  string uname = 7;//反馈人名称
+  string cname = 9;//企业名称
+  string aname = 11;//处理人名称
+  string notice = 12;//小助手通知内容
+  PlatformQuestionState status = 13;//反馈状态
+  string remark = 14;//备注
+  int64 mtm = 15;//处理时间
+  UserFeedbackCheckStyle style = 16;//处理方式
+  string device = 17;//设备信息 json字符串
+}
+
+message UserFeedbackListQuery{
+  int64 limit = 1;
+  int64 skip = 2;
+  string cname = 3;//企业名称
+  PlatformQuestionState state = 4;//状态
+  int64 startTime = 5;//开始时间
+  int64 endTime = 6;//截止时间
+}
+
+message UserFeedbackListQueryResponse{
+  int64 total = 1;//总数
+  repeated UserFeedback data = 2;//反馈内容
+}
+
+message UserFeedbackGetQuery{
+  int64 id = 1;//反馈id
+}
+
+message UserFeedbackGetQueryResponse{
+  UserFeedback feedback = 1;//反馈内容
+}
+
+message UserFeedbackCheckQuery{
+  int64 id = 1;//反馈id
+  UserFeedbackCheckStyle style = 2;//处理方式
+  string notice = 3;//小助手通知内容
+  string remark = 4;//备注
+}
+
+message UserFeedbackCheckQueryResponse{
+}
+
+
+//工单详情
+message PlatformWorkOrderDetailQuery{
+  int64 wid = 1;
+}
+message PlatformWorkOrderDetailQueryResponse{
+  WorkOrder detail = 1;//详情
+  repeated WorkOrderLog logs = 2;//记录
+}
+
+enum PlatformQuestionState{
+  PQS_None = 0;
+  PQS_Wait = 1;//待处理
+  PQS_Dealing = 2;//处理中
+  PQS_Finish = 3;//已完成
+}
+
+//优惠券类型
+enum CouponType{
+  CPT_None = 0;
+  CPT_Rebate = 1;//折扣
+  CPT_Reduce = 2;//满减
+  CPT_Discount = 3;//无门槛抵扣
+}
+
+enum CouponSwitches{
+  CPSW_None = 0;
+  CPSW_AssignProduct = 0x1;//指定产品可用
+  CPSW_AssignDate = 0x2;//指定日期可用
+}
+
+//优惠券发放方式
+enum CouponMethod{
+  CPM_None = 0;
+  CPM_ByMan = 1;//手动发放
+  CPM_Register = 2;//注册后自动发放
+  CPM_BeforeDeadOneMonth = 3;//到期前一月自动发放
+}
+
+//优惠券折扣信息
+message CouponRebateMsg{
+  int64 detail = 1;//折扣详情
+}
+
+//满减折扣信息
+message CouponReduceMsg{
+  int64 reach = 1;//满
+  int64 cut = 2;//减
+}
+
+//无门槛抵扣信息
+message CouponDiscountMsg{
+  int64 deduct = 1;//抵扣
+}
+
+message CouponMethodMsg{
+  int64 id = 1;//优惠券发放方法id
+  string title = 2;//优惠券发放方法
+}
+
+message CouponTypeMsg{
+  int64 id = 1;//优惠券类型id
+  string title = 2;//优惠券类型
+}
+
+message CouponMethodListQuery{}
+
+message CouponMethodListQueryResponse{
+  repeated CouponMethodMsg data = 1;
+}
+
+message CouponTypeListQuery{}
+
+message CouponTypeListQueryResponse{
+  repeated CouponTypeMsg data = 1;
+}
+
+
+message Coupon{
+  int64 id = 1;//优惠券id
+  string name = 2;//优惠券名称
+  CouponType type = 3;//优惠券类型
+  string product = 4;//适用的产品名
+  CouponRebateMsg rebate = 5;//优惠券折扣信息
+  CouponReduceMsg reduce = 6;//满减折扣信息
+  CouponDiscountMsg discount = 7;//无门槛抵扣信息
+  int64 startTime = 8;//有效期开始时间
+  int64 endTime = 9;//有效期截至时间
+  int64 day = 10;//有效期天数
+  CouponValidPeriod period = 11;//指定有效期类型
+  CouponUseRange range = 12;//指定有效期类型
+  CouponMethod method = 13;//发放方式
+  PlatformFuncState state = 14;//优惠券状态
+  repeated int64 pids = 15;//适用的商品id
+  int64 couponUserId = 16;//优惠券和用户绑定id
+}
+
+//优惠券有效期
+enum CouponValidPeriod{
+  CVP_None = 0;
+  CVP_AssignDate = 1;//指定时间范围
+  CVP_Day = 2;//指定领取后几日有效
+}
+enum CouponUseRange{
+  CUR_None = 0;
+  CUR_AssignProduct = 0x1;//指定产品有效
+  CUR_AllProduct = 0x2;//全部产品有效
+}
+message CouponAddQuery{
+  string name = 1;//优惠券名称
+  int64 type = 2;//优惠券类型
+  int64 method = 3;//发放方式
+  CouponRebateMsg rebate = 4;//优惠券折扣信息
+  CouponReduceMsg reduce = 5;//满减折扣信息
+  CouponDiscountMsg discount = 6;//无门槛抵扣信息
+  CouponValidPeriod period = 7;//指定有效期类型
+  int64 startTime = 8;//有效期开始时间
+  int64 endTime = 9;//有效期截止时间
+  int64 day = 10;//有效期天数
+  CouponUseRange range = 11;//优惠券使用范围
+  repeated int64 pids = 12;//适用的产品范围
+}
+
+message CouponAddQueryResponse{
+}
+
+message CouponListQuery{
+  int64 limit = 1;//拉取条数
+  int64 skip = 2;//起始位置
+  string name = 3;//优惠券名称
+  CouponType type = 4;//优惠券类型
+  int64 pid = 5;//产品id
+}
+
+message CouponListQueryResponse{
+  int64 total = 1;//总数
+  repeated Coupon data = 2;//优惠券详情
+}
+
+message CouponGetQuery{
+  int64 id = 1;//优惠券id
+}
+
+message CouponGetQueryResponse{
+  int64 id = 1;//优惠券id
+  string name = 2;//优惠券名称
+  CouponType type = 3;//优惠券类型
+  string product = 4;//适用的产品名
+  CouponRebateMsg rebate = 5;//优惠券折扣信息
+  CouponReduceMsg reduce = 6;//满减折扣信息
+  CouponDiscountMsg discount = 7;//无门槛抵扣信息
+  int64 startTime = 8;//有效期开始时间
+  int64 endTime = 9;//有效期截至时间
+  int64 day = 10;//有效期天数
+  int64 used = 11;//已使用
+  int64 unUsed = 12;//未使用
+  CouponMethod method = 13;//发放方式
+  CouponValidPeriod period = 14;//指定有效期类型
+  CouponUseRange range = 15;//优惠券使用范围
+  PlatformFuncState state = 16;//优惠券状态
+}
+
+message CouponDeleteQuery{
+  repeated int64 ids = 1;//优惠券id
+}
+
+message CouponDeleteQueryResponse{
+}
+
+//优惠券修改状态
+message CouponUpdateStateQuery{
+  repeated int64 ids = 1;//优惠券id
+  PlatformFuncState state = 2;//要修改的状态
+}
+
+message CouponUpdateStateQueryResponse{
+}
+
+//优惠券使用状态
+enum CouponUserState{
+  CUS_None = 0;
+  CUS_UnUsed = 1;//未使用
+  CUS_Used = 2;//已使用
+  CUS_Expired = 3;//已过期
+}
+
+message CouponUser{
+  int64 id = 1;//绑定信息id
+  int64 couponId = 2;//优惠券id
+  string phone = 3;//发送账号
+  string cname = 4;//关联企业
+  int64 ctm = 5;//发放时间
+  CouponUserState state = 6;//1-未使用 2-已使用 3-已过期
+  int64 mtm = 7;//使用时间
+  string orderNo = 8;//订单编号
+  int64 deadline = 9;//过期时间
+}
+
+message CouponUserListQuery{
+  int64 limit = 1;//拉取条数
+  int64 skip = 2;//起始位置
+  int64 couponId = 3;//优惠券id
+  CouponUserState state = 4;//优惠券使用状态
+  string orderNo = 5;//优惠券类型
+}
+
+message CouponUserListQueryResponse{
+  int64 total = 1;//总数
+  repeated CouponUser data = 2;//优惠券绑定详情
+}
+
+message CouponSendQuery{
+  int64 id = 1;//优惠券id
+  bool isAll = 2;//是否是全部公司
+  repeated int64 cids = 3;//指定公司id
+}
+
+message CouponSendQueryResponse{
+
+}
+
+message CouponRevokeQuery{
+  repeated int64 ids = 1;//优惠券绑定id
+}
+
+message CouponRevokeQueryResponse{}
+
+enum TrialApplyOperationType{
+  TAOT_None = 0;
+  TAOT_Submit = 1;//提交工单
+  TAOT_Follow = 2;//开始跟进
+  TAOT_Remark = 3;//添加内部备注
+  TAOT_Close = 4;//完成处理
+}
+
+message TrialApply{
+  int64 id = 1;//申请id
+  string uname = 2;//联系人姓名
+  string phone = 3;//联系人电话
+  string cname = 4;//企业名称
+  PlatformQuestionState state = 5;//申请状态
+  int64 ctm = 6;//申请时间
+  int64 mtm = 7;//最后跟进时间
+  string aname = 8;//最后跟进人
+  string scale = 9;//规模
+  string type = 10;//行业
+  string location = 11;//所在地
+  string remark = 12;//试用申请备注
+}
+
+message TrialApplyListQuery{
+  int64 limit = 1;//拉取条数
+  int64 skip = 2;//起始位置
+  string phone = 3;//申请账号
+  PlatformQuestionState state = 4;//申请状态
+  int64 startTime = 5;//申请时间开始
+  int64 endTime = 6;//申请时间结束
+}
+message TrialApplyListQueryResponse{
+  int64 total = 1;//总数
+  repeated TrialApply data = 2;//试用申请信息
+}
+
+enum UserLeaveSyncDataType{
+  ULSDT_None = 0;
+  ULSDT_Friend = 1; //好友列表数据
+  ULSDT_FriendApply = 2; //好友申请列表数据
+}
+
+message UserLeaveSyncData{
+  bytes data = 1; //待更新数据
+  UserLeaveSyncDataType type = 2;//数据类型
+  int64 uid = 3;//uid
+}
+//试用申请处理
+message TrialApplyCheckQuery{
+  int64 id = 1;//试用申请id
+  TrialApplyOperationType type = 2;//操作类型
+  string remark = 3;//备注内容
+}
+message TrialApplyCheckQueryResponse{
+}
+
+message TrialApplyLog{
+  int64 id = 1;//日志id
+  int64 ctm = 2;//操作时间
+  PlatformQuestionState state = 3;//申请状态
+  TrialApplyOperationType type = 4;//操作类型
+  string remark = 5;//详情
+  string name = 6;//操作者
+}
+
+//试用申请详情
+message TrialApplyGetQuery{
+  int64 id = 1;//试用申请id
+}
+
+message TrialApplyGetQueryResponse{
+  TrialApply apply = 1;
+  repeated TrialApplyLog logs = 2;//操作日志
+}
+
+message PurchasePowerFilterQuery{
+  int64 limit = 1;//拉取条数
+  int64 skip = 2;//起始位置
+  int64 recent = 3;//最近订购时间
+  int64 lprice = 4;//订购总金额最小数
+  int64 rprice = 5;//订购总金额最大数
+  int64 deadline = 6;//到期时间
+  int64 pid = 7;//当前产品id
+}
+
+message PurchasePower{
+  int64 cid = 1;//企业id
+  string cname = 2;//企业名称
+  string phone = 3;//管理员手机号
+  string product = 4;//当前产品名
+  int64 amount = 5;//订购历史总金额
+  int64 times = 6;//次数
+  int64 average = 7;//订单均价
+  int64 ptm = 8;//最近购买时间
+  int64 deadline = 9;//当期产品到期时间
+}
+
+message PurchasePowerFilterQueryResponse{
+  int64 total = 1;//总数
+  repeated PurchasePower data = 2;//购买力数据
+}
+
+message PlatformSmsMessageSendQuery{
+  bool isAll = 1;//是否全部公司
+  string content = 2;//短信内容
+  repeated int64 cids = 3;//企业id
+}
+
+message PlatformSmsMessageSendQueryResponse{}
+
+message SmsMessage{
+  int64 id = 1;//短消息id
+  string content = 2;//短消息内容
+  int64 ctm = 3;//发布时间
+}
+
+message PlatformSmsMessageListQuery{
+  int64 limit = 1;//拉取条数
+  int64 skip = 2;//起始位置
+  string keyword = 3;//关键字
+  repeated int64 uids = 4;//发布人
+  int64 startTime = 5;//发送时间起始时间
+  int64 endTime = 6;//发送时间截止时间
+}
+
+message PlatformSmsMessageListQueryResponse{
+  int64 total = 1;//总数
+  repeated SmsMessage data = 2;//短消息数据
+}
+
+message PlatformSmsMessageDeleteQuery{
+  repeated int64 ids = 1;//待删除短消息id
+}
+
+message PlatformSmsMessageDeleteQueryResponse{
+}
+
+message PlatformSiteMessageSendQuery{
+  bool isAll = 1;//是否全部公司
+  string title = 2;//标题
+  string content = 3;//短信内容
+  repeated int64 cids = 4;//企业id
+}
+
+message PlatformSiteMessageSendQueryResponse{}
+
+message SiteMessage{
+  int64 id = 1;//短消息id
+  string title = 2;//站内消息标题
+  string content = 3;//站内消息内容
+  int64 ctm = 4;//发布时间
+  string name = 5;//发布人名称
+  bool isAll = 6;//是否全部公司
+}
+
+message PlatformSiteMessageListQuery{
+  int64 limit = 1;//拉取条数
+  int64 skip = 2;//起始位置
+  string title = 3;//消息标题
+  repeated int64 uids = 4;//发布人
+  int64 startTime = 5;//发送时间起始时间
+  int64 endTime = 6;//发送时间截止时间
+}
+
+message PlatformSiteMessageListQueryResponse{
+  int64 total = 1;//总数
+  repeated SiteMessage data = 2;//站内消息数据
+}
+
+message PlatformSiteMessageDeleteQuery{
+  repeated int64 ids = 1;//待删除站内消息id
+}
+
+message PlatformSiteMessageDeleteQueryResponse{
+}
+
+//公司内部沟通模式同步
+message CompanyInternalChatSyncQuery{
+  string realm = 1;//公司域
+  bool canOut = 2;//是否允许跨域沟通
+}
+message CompanyInternalChatSyncQueryResponse{
+
+}
+//中心通知企业站内信
+message CompanySiteMsgSyncQuery{
+  SiteMessage msg = 1;
+}
+message CompanySiteMsgSyncQueryResponse{
+
+}
+
+message PlatformContactCheckQuery{
+  repeated int64 ids = 1;//待处理id
+  string remark = 2;//备注内容
+}
+
+message PlatformContactCheckQueryResponse{
+}
+
+message PlatformContactListQuery{
+  int64 limit = 1;
+  int64 skip = 2;
+  int64 startTime = 3;
+  int64 endTime = 4;
+  PlatformQuestionState state = 5;
+}
+
+message Contact{
+  int64 id = 1;
+  string phone = 2;//联系电话
+  string name = 3;//联系人名称
+  string content = 4;//内容
+  int64 ctm = 5;//创建时间
+  int64 mtm = 6;//处理时间
+  int64 aid = 7;//处理人uid
+  string aname = 8;//处理人名称
+  PlatformQuestionState state = 9;//状态
+  string remark = 10;
+}
+
+message PlatformContactListQueryResponse{
+  int64 total = 1;//总数
+  repeated Contact data = 2;//联系内容
+}
+
+message PlatformContactGetQuery{
+  int64 id = 1;
+}
+
+message PlatformContactGetQueryResponse{
+  Contact contact = 1;//联系详情
+}
+
+message CompanyStateSetQuery{
+  int64 cid = 1;//企业id
+  CompanyState state = 2;//状态
+  bool set = 3;//为true是设置，为false取消
+}
+
+message CompanyStateSetQueryResponse{
+
+}
+
+message PlatformHomePageQuery{
+}
+
+message PlatformHomePageQueryResponse{
+  string name = 1;//管理员名称
+  int64 ltm = 2;//上次登录时间
+  string ip = 3;//上次登录IP
+  int64 companyApply = 4;//带审核企业
+  int64 trialApply = 5;//待处理试用申请
+  int64 reconciliation = 6;//待对账订单
+  int64 invoice = 7;//待开票订单
+  int64 orderRefund = 8;//待处理订单退款申请
+  int64 workOrder = 9;//待处理工单
+  int64 webFeedback = 10;//官网待处理问题反馈
+  int64 report = 11;//待处理举报
+  int64 saltStatistic = 12;//销售统计
+  int64 order = 13;//订单
+  int64 user = 14;//用户管理
+  int64 notice = 15;//公告管理
+  int64 authRefund = 16;//待处理认证退款申请
+  int64 clientFeedback = 17;//客户端待处理问题反馈
+  int64 reaudit = 18;//待复审数量
+  int64 reconciliationAuth = 19;//待对账的入口
+  int64 returnVisit = 20;//待回访数量
+}
+
+message CompanyViewFileQuery{
+  string bucket = 1;//桶名
+  string content = 2;//要获取的内容
+}
+
+message CompanyViewFileQueryResponse{
+  string link = 1;//下载链接
+}
+message AttendHoliday{
+  int64 holiday = 1;
+  int64 year= 2;
+  bool work = 3;
+}
+message SyncAttendHolidayQuery{
+
+}
+message SyncAttendHolidayQueryResponse{
+  repeated AttendHoliday list = 1;
+}
+
+message GroupBanQuery{
+  repeated int64 gids = 1;//要封禁的群id
+  string reason = 2;//原因
+}
+
+message GroupBanQueryResponse{}
+
+message GroupBanLogListQuery{
+  int64 limit = 1;
+  int64 skip = 2;
+  int64 startTime = 3;//起始时间
+  int64 endTime = 4;//截止时间
+  string name = 5;//群组名称
+  string root = 6;//群主信息
+  repeated int64 aid = 7;//操作人id集合
+  int64 uid = 8;//群主id
+}
+
+message GroupBanLog{
+  int64 lid = 1;//日志id
+  int64 gid = 2;//群id
+  string name = 3;//群组名称
+  string uname = 4;//群主名称
+  int64 uid = 5;//群主id
+  string companyName = 6;//企业名称
+  int64 ctm = 7;//创建时间
+  string reason = 8;//封禁原因
+  int32 num  = 9;//群人数
+  string phone = 10;//群主电话
+  string aname = 11;//操作人名称
+}
+
+message GroupBanLogListQueryResponse{
+  int64 total = 1;//总数
+  repeated GroupBanLog logs = 2;//群封禁日志
+}
+//公司数据初始化
+message CompanyDataInitQuery{
+  int64 realm = 1;//域
+  string version = 2;//当前版本
+  int64 tmp = 3;//请求时间戳
+  string sign = 4;//签名
+}
+
+message CompanyDataInitQueryResponse{
+  int64 uid = 1;//管理员uid
+  string phone = 2;//管理员手机号
+  string uname = 3;//管理员姓名
+  string companyName = 4;//公司名字
+
+  bytes priKey = 5; //rsa私钥
+  bytes pubKey = 6;//公钥
+  ServerVersion versionInfo = 7;//版本信息
+  string ip = 8;//企业的ip
+  bytes signProductData = 9;//企业产品信息签名数据
+}
+
+message PlatformGroupListInfo{
+  int64 gid = 1; //群id
+  string name = 2;//群名称
+  string rootname = 3; //群主
+  int64 cap = 4; //群成员数量
+  string companyname =5;//群主所属企业
+  int64 type = 6;//群类型
+  int64 ctm = 7; //创建时间
+  int32 status = 8 ;//封禁状态
+  int64 disable = 9;//封禁天数
+  string disable_reason=10;//封禁原因
+}
+
+message PlatformGroupManageQuery{
+  int64 skip = 1;//起始位置
+  int64 limit = 2;//数据条数
+  string name = 3;//群名称
+  string rootname = 4;//群主
+  int64 startTime = 5;//开始时间
+  int64 endTime = 6;//结束时间
+}
+
+
+message PlatformGroupManageQueryResponse{
+  repeated PlatformGroupListInfo data=1;
+  int64 total = 2;
+}
+
+message CompanyNameQuery{
+  repeated string realms = 1;
+}
+message CompanyNameQueryResponse{
+  repeated string names = 1;
+}
+message PcDump{
+  int64 id = 1;
+  string data = 2;
+  string file = 3;
+  int64 ctm = 4;
+  string systemInfo = 5;
+  string traceLog = 6;
+}
+message PcDumpListQuery{
+  int64 start = 1;
+  int64 end = 2;
+  int64 limit = 3;
+  int64 skip = 4;
+}
+message PcDumpListQueryResponse{
+  int64 total = 1;
+  repeated PcDump list = 2;
+
+}
+
+message CompanySeatQuery{
+  string realm = 1;
+}
+message CompanySeatQueryResponse{
+  int64 seat = 1;
+  int64 switches = 2;
+  int64 state = 3;
+}
+
+message SeatExcessRemindQuery{
+  int64 subCid = 1;
+}
+message SeatExcessRemindQueryResponse{}
+
+
+enum ScriptDocType{
+  SDT_None = 0;
+  SDT_Frp = 1;//frp 相关文档
+  SDT_NoFrp = 2; //非frp 相关文档
+}
+
+//获取部署文档说明
+message ScriptDocListQuery{
+    ScriptDocType type = 1;//类型
+}
+
+message ScriptDocListQueryResponse{
+  repeated ScriptDocInfo info = 1;//文档说明
+  string token = 2;//需替换的token
+}
+
+message ScriptDocInfo{
+  string os = 1;//系统
+  string doc = 2;//文档地址
+}
+
+
+//部署服务ip检测
+message DeployIpCheckQuery{
+  string token = 1;//token
+}
+
+message DeployIpCheckQueryResponse{
+  string ip = 1;//ip
+  int64 cid = 2; //公司id
+}
+
+//部署frp服务，写入本地ip
+message FrpLocalIpSetQuery{
+  string ip = 1; //本地ip
+  string realm = 2;//域
+}
+
+message FrpLocalIpSetQueryResponse{
+
+}
+
+//添加部署文档
+message AdminScriptDocCreateQuery{
+  int32 type = 1; //类型 1非frp部署文档  2frp部署文档
+  string os = 2;//系统 比如linux
+  string doc = 3;//文档地址
+}
+
+message AdminScriptDocCreateQueryResponse{
+
+}
+
+//修改部署文档
+message AdminScriptDocEditQuery{
+  int64 id = 1;//记录id
+  int32 type = 2; //类型 1非frp部署文档   2frp部署文档
+  string os = 3;//系统 比如linux
+  string doc = 4;//文档地址
+}
+
+message AdminScriptDocEditQueryResponse{
+
+}
+
+//删除部署文档
+message AdminScriptDocDeleteQuery{
+  int64 id = 1;//记录id
+}
+
+message AdminScriptDocDeleteQueryResponse{
+
+}
+
+//部署文档列表
+message AdminScriptDocListQuery{
+  int32 skip = 1; //拉取位置
+  int32 limit = 2;//分页条数
+}
+
+message AdminScriptDocListQueryResponse{
+  int64 total = 1;//总条数
+  repeated AdminScriptDoc docs = 2;//文档列表
+}
+
+message AdminScriptDoc{
+  int64 id = 1;//记录id
+  string os = 2;//系统
+  int32 type = 3;//类型 1非frp部署文档   2frp部署文档
+  string doc = 4;//文档地址
+}
+
+
+message PcDumpAnalysisQuery{
+  int64 id = 1;
+  string file = 2;
+}
+
+message CompanyUserLoginLogListQuery{
+  int64 aid = 1;//公司认证id
+  int32 limit =2;///每页条数
+  int32 skip = 3;//跳过行数
+}
+
+message CompanyUserLoginLogListQueryResponse{
+  repeated CompanyUserLoginLog data = 1;//日志数组
+  int64 total = 2;//总条数
+}
+
+message CompanyUserLoginLog {
+  int64 uid = 1; //用户id
+  string ip = 2;//ip
+  int64 ltm = 3;//登录时间
+  string location=4;//地理位置
+  string device = 5;//设备信息
+}
+
+message CompanyAuthNameQuery {
+}
+
+message CompanyAuthNameQueryResponse {
+  string realName = 1;//企业真实名称
+  string authName = 2;//企业认证名称
+  repeated CompanyAuthNameItem data = 3;
+}
+
+message CompanyAuthNameItem{
+  string realName = 1;//企业真实名称
+  string authName = 2;//企业认证名称
+  int64 cid = 3;//公司id
+}
+
+message AreaQuery{
+
+}
+message AreaQueryResponse{
+  repeated BasicArea data = 1;
+}
+
+message CompanyPassListQuery{
+  repeated int64 cids=1;
+  bool sign = 2;
+}
+
+message CompanyPassListQueryResponse{
+  repeated CompanyPass data = 1;
+}
+
+message CompanyPass{
+  int64 cid=1;//公司id
+  string name=2;//公司认证名称
+  CompanyState state=3;//公司状态
+  int64 deadline=4;//公司到期时间
+  int64 seat=5;//公司总席位数
+  string realn=6;//公司真实名称
+  int64 pid=7;//主域公司ID
+  int64 switches = 8;//CompanyDeploySwitches
+  bytes sign = 9;
+  int64 customerSeat = 10;//客户席位数
+  repeated int64 dangerFreeze= 11;//风控冻结的
+}
+
+//设置company_pass state
+message PlatformCompanyStateSetQuery{
+  int64 ons = 1; //CompanyState 加上标识
+  int64 offs = 2; //CompanyState 去掉标识
+}
+
+message PlatformCompanyStateSetQueryResponse{
+
+}
+
+//企业通过平台变更ip
+message CompanyIpChangeQuery{
+  string ip = 1;//ip
+}
+
+message CompanyIpChangeQueryResponse{
+  bool needDeploy = 1; //true 刷新部署文档，重新按文档部署
+}
+//企业部署套餐配置 company_switches
+enum CompanyDeploySwitches{
+  COMDS_None = 0;
+  COMDS_UsePlatformServer = 0x1;//使用平台的服务器
+  COMDS_Trial = 0x2;//试用套餐
+  COMDS_Experience = 0x4;//体验套餐
+}
+
+message CompanyViewSaasFileQuery{
+  string fileLink = 1;
+}
+
+message CompanyViewSaasFileQueryResponse{
+  string fileLink = 2;//签名后的链接
+}
+//企业产品信息更新
+message CompanyProductInfoUpQuery{
+  int64 cid = 1;
+  bytes sign = 2;
+}
+message CompanyProductInfoUpQueryResponse{
+
+}
+
+
+message ImAgentAddQuery{
+  string name = 1;
+  string realm = 2;
+}
+message ImAgentAddQueryResponse{
+  int64 uid = 1;
+}
+
+
+
+message AppOperationQuery{
+  string ucid = 1;
+  string clueId = 2;
+  string name = 3;
+  string phone = 4;
+}
+
+
+message AppOperationQueryResponse{
+
+}
+
+
+message AppOperationCallQuery{
+  int64 ucId = 1;
+  string parentClueId = 2;
+  string callLogId = 3;
+  string callingNumber = 4;
+  string calledNumber = 5;
+  string connect = 6;
+  string callTime = 7;
+  string startTime = 8;
+  string endTime = 9;
+  string callDuration = 10;
+  string callStatus = 11;
+}
+
+
+message AppOperationCallQueryResponse{
+
+}
+
+message CompanyApplyVerifyQuery{
+  int64 aid = 1;
+  string cname = 2;
+  string creditCode = 3;
+  string legalIdNumber = 4;//法人身份证号
+  string legalName = 5;//法人姓名
+}
+
+message CompanyApplyVerifyQueryResponse{
+  string bizCode = 1; //校验结果码
+  string  reasonDetail = 2;
+  string status = 3;
+  string openTime = 4;
+}
+message CompanyStrongAuthInfo{
+  string idcard = 1;//手持身份证
+  string license = 2;//手持营业执照
+  string address = 3;//地址
+  string name = 4;//法人名字
+  string business = 5;//业务范围盖章
+  string idnumber = 6;//法人身份证号
+}
+message CompanyStrongAuthQuery{
+  int64 cid = 1;//企业id
+  CompanyStrongAuthInfo data = 2;
+  string device = 3;//设备信息
+}
+
+message CompanyStrongAuthQueryResponse{
+
+}
+
+message CompanyLegalVerifyQuery{
+  string name=1;
+  string idnumber =2;
+  string metainfo = 3;
+  int64 cid = 4;
+}
+message CompanyLegalVerifyQueryResponse{
+  string token = 3;
+}
+message CompanyLegalVerifyResQuery{
+  string token =1;
+}
+message CompanyLegalVerifyResQueryResponse{
+  bool pass = 1;
+}
+
+message CompanyStrongAuthCheckQuery{
+  int64 id = 1;
+  int64 status = 2;//审核状态 1-通过 2-驳回
+  string reason = 3;//驳回原因
+  int64 ntm = 4;//新的资料截止时间
+}
+message CompanyStrongAuthCheckQueryResponse{
+
+}
+
+message CompanyStrongAuthListQuery{
+  string cname = 1;
+  int64 limit = 2;
+  int64 skip = 3;
+  int64 status = 4;//-1全部 0-待审核 1-已通过 2-已驳回
+}
+message CompanyStrongAuthItem{
+  int64 id = 1;//记录id
+  int64 cid = 2;//企业id
+  int64 ctm = 3;//创建时间
+  int64 ntm = 4;//截止资料提交时间
+  int64 status = 5;//状态 0-待审核 1-已通过 2-已驳回
+  string device =6;//设备信息
+  CompanyStrongAuthInfo content = 7;//内容
+  string cname = 8;//企业名称
+}
+message CompanyStrongAuthListQueryResponse{
+  int64 total = 1;
+  repeated CompanyStrongAuthItem list = 2;
+}
+
+message CompanyStrongAuthReadQuery{
+  int64 cid = 1;
+}
+message CompanyStrongAuthReadQueryResponse{
+
+}
+enum CompanyBehaviorLabel{
+  CBL_None = 0;
+  CBL_Log = 0x1;
+  CBL_Check = 0x2;
+  CBL_Cloud = 0x4;
+  CBL_Apply = 0x8;
+  CBL_Work = 0x10;//工作台
+  CBL_Manager = 0x20;//高管模式
+  CBL_StartPage = 0x40;
+  CBL_GroupInfo = 0x80;
+}
+message CompanyBehaviorData{
+  int64 ltm = 1;//记录日期
+  int64 logNum = 2;//用户日志次数
+  int64 checkNum = 3;//打卡成功次数
+  int64 cloudDiskNum = 4;//云盘上传下载次数
+  int64 applyNum = 5;//提交审批次数
+  int64 cid = 6;//企业id
+  repeated int64 managerUids =7;//企业高管uid
+  bool work = 8;//是否开启办公
+  string startPage = 9;//启动页面
+  string groupAvatar = 10;//全员群头像
+  string groupName = 11;//全员群名称
+}
+
+message CompanyBehaviorDataUpQuery{
+  repeated CompanyBehaviorData list = 1;
+  OSys os = 2;
+  CompanyBehaviorLabel label =3;
+}
+
+message CompanyBehaviorDataUpQueryResponse{
+}
+
+message CompanyToCenterBehaviorDataUpQuery{
+  int64 cid = 1;
+}
+message CompanyToCenterBehaviorDataUpQueryResponse{
+  
+}
+
+message LicenseTokenQuery{
+}
+message LicenseTokenQueryResponse{
+  string accessKeyId = 1;
+  string accessKeySecret = 2;
+  string securityToken = 3;
+}
+
+message CompanyStsTokenQuery{
+
+}
+
+message CompanyStsTokenQueryResponse{
+  string keyId = 1;
+  string keySecret = 2;
+  string token = 3;
+}
+
+//测试手机号验证码查询
+message TestPhoneCodeQuery{
+  string phone = 1;//测试手机号
+  PhoneCodeType codeType = 2; //短信类型
+}
+
+message TestPhoneCodeQueryResponse{
+  int64 code = 1; //验证码
+}
+
+message NoticeUserRealm{
+  int64 uid = 1;
+  int64 realm = 2;
+  int64 newRealm = 3;//新域
+}
+message NoticeUserDelKicEvent{
+  repeated NoticeUserRealm users= 1;
+  string reason = 2;
+  int64 action = 3; //0-踢下线 1-通知域发生变化
+  bool clearData = 4;
+
+}
+message CompanyAuditRejectEvent{
+  int64 cid = 1;
+}
+
+//添加测试标记
+message TestMarkAddQuery{
+  repeated int64 cid = 1; //公司id
+  string phone = 2; //手机号
+}
+
+message TestMarkAddQueryResponse{
+
+}
+
+//测试标记列表
+message TestMarkListQuery{
+  int32 skip = 1;
+  int32 limit = 2;
+  string phone = 3;
+  string cname = 4;
+}
+
+message TestMarkListQueryResponse{
+  int64 total = 1;
+  repeated TestMarkInfo data = 2;
+}
+
+message TestMarkInfo{
+  int64 id = 1;//id
+  string content = 2; //内容
+}
+
+//删除测试标记
+message TestMarkDelQuery{
+  int64 id = 1;
+}
+
+message TestMarkDelQueryResponse{
+
+}
+message CompanyBlackRemoveQuery{
+  string creditCode = 1;
+}
+message CompanyBlackRemoveQueryResponse{
+
+}
+
+message InitFaceVerifyQuery{
+  int64 aid = 1;
+  string mediaInfo = 2;
+  int64 plat = 3;//1-pc 2-mobile
+}
+
+message InitFaceVerifyQueryResponse{
+  string certifyUrl = 1;
+}
+
+message DescribeFaceVerifyQuery{
+  string certifyId= 1;
+}
+message DescribeFaceVerifyQueryResponse{
+  string subCode =1;
+}
+
+message DescribeFaceVerifyEvent{
+  int64 aid = 1;
+  string certifyId = 2;
+  bytes verifyRes = 3;
+  int64 fr = 4;//1-通过 2-未通过
+}
+message CompanyCustomerEntryOrLeave{
+  string phone = 1;
+  int64 uid = 2;
+}
+message CompanyCustomerEntryOrLeaveQuery{
+  string phone = 1;
+  int64 uid = 2;
+  int64 subCid = 3;
+  CompanyUserOpt opt = 4;
+  int64 realm = 5;//域
+  bool releaseSeat = 6;//是否立即释放席位
+  string uname = 7;
+  string remark = 8;
+  int64 muid = 9;
+  string companyName = 10;//客户企业名称
+  string position = 11;//客户职位
+  repeated CompanyCustomerHandMoveQuery hmQuery = 12;//转移归属
+}
+message CompanyCustomerEntryOrLeaveQueryResponse{
+  int64 uid = 1;
+  int64 realm = 2;
+  bool excess = 3;
+  bool cross = 4;
+}
+
+//推广渠道列表
+message AdChannelListQuery{
+  int64 skip = 1; //起始位置，小于0则全部拉取
+  int64 limit = 2;//分页条数
+  string name = 3; //渠道名
+  string code = 4; //渠道号
+}
+
+message AdChannelListQueryResponse{
+  repeated AdChannelInfo  data = 1;
+  int64 total = 2;
+}
+
+message AdChannelInfo{
+  int64 id = 1;//id
+  string name = 2; //渠道名
+  string code = 3; //渠道号
+  int64 ctm = 4; //创建时间
+  string creator = 5; //创建人
+}
+
+//添加渠道
+message AdChannelAddQuery{
+  string name = 1; //渠道名
+  string code = 2; //渠道号
+}
+
+message AdChannelAddQueryResponse{
+
+}
+
+
+//删除渠道
+message AdChannelDelQuery{
+  repeated int64 ids = 1; //id集合
+}
+
+message AdChannelDelQueryResponse{
+
+}
+
+//关键词列表
+message AdWordsListQuery{
+  int64 skip = 1; //起始位置，小于0则全部拉取
+  int64 limit = 2;//分页条数
+  string word = 3; //关键词
+  string code = 4;//关键词代号
+}
+
+message AdWordsListQueryResponse{
+  int64 total = 1;
+  repeated AdWordsInfo data = 2;
+}
+
+message AdWordsInfo{
+  int64 id = 1; //id
+  string word = 2; //关键词
+  string code = 3; //关键词代号
+  int64 ctm = 4; //创建时间
+  string creator = 5; //创建人
+}
+
+
+//添加关键词
+message AdWordsAddQuery{
+  string word = 1; //关键词
+  string code = 2;//关键词代号
+}
+
+message AdWordsAddQueryResponse{
+
+}
+
+
+//删除关键词
+message AdWordsDelQuery{
+  repeated int64 ids = 1; //id集合
+}
+
+message AdWordsDelQueryResponse{
+
+}
+
+message CompanyCustomerHandMoveQuery{
+  int64 uid = 1;//旧的muid
+  int64 subCid = 2;//企业
+  int64 muid = 3;//新的muid
+}
+
+message CompanyCustomerHandMoveQueryResponse{
+
+}
+message UserLocData{
+  int64 ctm = 1;//记录时间
+  string addr = 2;//地址
+  float lng = 3;//经度
+  float lat = 4;//纬度
+  int64 uid = 5;//登录人id
+}
+message UserLocDataUpQuery{
+  repeated UserLocData data = 1;
+}
+message UserLocDataUpQueryResponse{
+
+}
+message UserLocListQuery{
+  int64 uid = 1;//待查询用户id
+  int64 limit = 2;
+  int64 skip = 3;
+}
+
+message UserLocListQueryResponse{
+  repeated UserLocData list = 1;
+  int64 total = 2;
+}
+
+message EvidenceQuery{
+  string companyName =1;
+  string phone = 2;
+  int64 cid = 3;
+  int64 uid = 4;
+}
+message EvidenceQueryResponse{
+  
+}
+
+message QiniuUploadTokenQuery{
+  string object = 1;
+}
+message QiniuUploadTokenQueryResponse{
+  string token = 2;
+}
+
+message RefuseJoinCompanyQuery{
+  int64 identity = 1;//1-员工 2-客户
+  int64 subCid =2;
+}
+
+message RefuseJoinCompanyQueryResponse{
+  
+}
+message ProtocolNoticeSaveQuery{
+  int64 id = 1; //for server use
+  string content = 2;
+  int64 link = 3;
+  int64 ctm = 4;//for server use
+  repeated int64 cids = 5;//要推送的企业
+}
+message ProtocolNoticeSaveQueryResponse{
+
+}
+
+message ProtocolNoticeItem{
+  int64 id = 1;
+  string content = 2;
+  int64 link = 3;// 0x1 用户协议 0x2隐私政策
+  int64 uid = 4;
+  int64 ctm =5;
+  string uname = 6;//操作人
+}
+
+message ProtocolNoticeListQuery{
+  int64 id = 1;
+  int64 limit = 2;
+  int64 skip = 3;
+}
+message ProtocolNoticeListQueryResponse{
+  int64 total = 1;
+  repeated ProtocolNoticeItem list = 2;
+}
+
+message ProtocolNoticeLastQuery{
+}
+message ProtocolNoticeLastQueryResponse{
+  ProtocolNotice last = 1;
+}
+
+message ImUserAdminUpQuery{
+  repeated int64 uids = 1;
+  int64 subCid = 2;
+  int64 admin = 3;
+}
+message ImUserAdminUpQueryResponse{
+
+}
+
+message PolicyTokenQuery{
+  string object = 1;
+}
+message PolicyTokenQueryResponse{
+  string policy = 1;
+  string securityToken = 2;
+  string signatureVersion = 3;
+  string credential = 4;
+  string date = 5;
+  string signature = 6;
+  string host = 7;
+  string dir = 8;
+}

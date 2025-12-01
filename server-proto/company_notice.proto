@@ -1,0 +1,245 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbCompanyNotice";
+
+import "company.proto";
+import "platform.proto";
+
+//企业公告设置项
+enum CompanyNoticeSetOption{
+  CNSO_None = 0;
+  CNSO_Range = 0x1;//公告范围(1为全部企业可见）
+  CNSO_Top = 0x2;//公告通报(1为通报)
+  CNSO_Push = 0x4;//发布时间(1为立即发布)
+  CNSO_PlatformPriority = 0x8;//1为平台优先显示
+}
+
+message Notice {
+  int64 id =1 [jstype=JS_STRING];
+  string title = 2;//标题
+  string content = 3;//内容
+  User userInfo = 4;//发布人
+  int64 ctm = 5;//创建时间
+  int32 sort = 6;//排序序号
+  string thumb = 7;//封面图
+  int64 ptm = 8;//发布时间
+  int64 switches = 9;//配置
+  PlatformFuncState state = 10;//状态
+  int64 read = 11;//已读人数
+  int64 readAble = 12;//可读人数
+  int64 uid = 13;//上传人
+  repeated int64 cid = 14;//指定可读企业id
+  string from = 15;//来源
+  string link = 16;//跳转链接
+  repeated NoticeAnnex annex = 17;//附件
+  bool selfRead = 18;//自己已读未读状态
+  bool clearRead = 19;//清楚本地已读未读状态
+  int64 subcid = 20;//子企业id
+  int64 noRead = 21;//未读人数
+}
+message NoticeListQuery{
+  int64 skip =1;
+  int64 limit = 2;
+  string keyword = 3;//关键词
+  int64 start = 5;//开始
+  int64 end = 6;//结束
+}
+message NoticeListQueryResponse{
+  int64 total = 1;
+  repeated Notice data = 2;
+}
+//通知附件
+message NoticeAnnex{
+  string name = 1;
+  string url = 2;
+  int64 size= 3;
+  string meta = 4;//元数据json MsgMetaMediaInfo
+  int64 fid = 5;
+  string thumb = 6;
+  // 媒体宽
+  int32 width = 7;
+  // 媒体高
+  int32 height = 8;
+}
+message AddNoticeQuery{
+  string title = 1;//标题
+  string content = 2;//内容
+  string thumb = 3;//封面图
+  int64 ptm = 4;//发布时间
+  int64 switches = 5;//配置
+  repeated int64 uids = 6;//公告范围
+  PlatformFuncState state = 7;//状态
+  repeated NoticeAnnex annex = 8;//附件
+}
+message AddNoticeQueryResponse{
+
+}
+
+message UpdateNoticeQuery{
+  int64 id =1;
+  string title = 2;//标题
+  string content = 3;//内容
+  string thumb = 4;//封面图
+  int64 switches = 6;//配置
+  int64 ptm = 7;//发布时间
+  repeated int64 uids = 8;//公告范围
+  repeated NoticeAnnex annex = 9;//附件
+  bool sendNotice = 10;//发送通知
+}
+message UpdateNoticeQueryResponse{
+
+}
+
+enum CompanyNoticeAction{
+  CNA_None = 0;
+  CNA_Del = 1;//删除
+  CNA_Enable = 2;//启用
+  CNA_Disable =3;//禁用
+}
+message BatchOperateNoticeQuery{
+  repeated int64 ids = 1;//操作id集合
+  CompanyNoticeAction action = 2;//操作
+}
+message BatchOperateNoticeQueryResponse{
+
+}
+
+//增量拉取平台公告
+message UserPlatformNoticeListQuery{
+  int64 cid = 1;//企业id
+  int64 ptm = 2;//发布时间
+}
+
+message UserPlatformNoticeListQueryResponse{
+  repeated Notice data = 1;
+}
+
+message BatchChangeNoticeStateQuery{
+  repeated int64 ids = 1;
+  PlatformFuncState state = 2;
+}
+
+message BatchChangeNoticeStateQueryResponse{}
+
+//以下为企业公告所用协议
+
+message PlatformAddNoticeQuery{
+  string title = 1;//标题
+  string content = 2;//内容
+  string thumb = 3;//封面图
+  int64 ptm = 4;//发布时间
+  int64 switches = 5;//配置
+  repeated int64 cid = 6;//公告范围
+  PlatformFuncState state = 7;//状态
+  repeated NoticeAnnex annex = 8;//附件
+}
+
+message PlatformAddNoticeQueryResponse{
+}
+
+message PlatformUpdateNoticeQuery{
+  int64 id = 1;
+  string title = 2;
+  string content = 3;
+  string thumb = 4;//封面图
+  int64 switches = 5;//配置
+  PlatformFuncState state = 6;//状态
+  repeated NoticeAnnex annex = 7;//附件
+}
+
+message PlatformUpdateNoticeQueryResponse{
+}
+
+message PlatformDelNoticeQuery{
+  repeated int64 id = 1;
+}
+message PlatformDelNoticeQueryResponse{
+}
+
+message PlatformListNoticeQuery{
+  int64 skip =1;
+  int64 limit = 2;
+  string title = 3;//标题
+  int64 startTime = 4;//开始时间
+  int64 endTime = 5;//截止时间
+}
+message PlatformListNoticeQueryResponse{
+  int64 total = 1;
+  repeated Notice data = 2;//平台公告
+}
+
+//获取生效中的公告
+message PlatformGetEffectNoticeQuery{
+  int64 cid = 1;//公司id
+}
+message PlatformGetEffectNoticeQueryResponse{
+  repeated Notice platform = 1;//平台优先
+  repeated Notice company = 2;//企业优先
+}
+
+//获取平台公告详情
+message PlatformNoticeDetailQuery{
+  int64 id = 1;//公告id
+}
+message PlatformNoticeDetailQueryResponse{
+  Notice notice = 1;//公告详情
+}
+
+
+message UserCompanyNoticeQuery{
+
+}
+message UserCompanyNoticeQueryResponse{
+  repeated Notice data = 1;
+}
+
+message UserReadNoticeQuery{
+  int64 nid = 1;
+}
+message UserReadNoticeQueryResponse{
+  Notice data = 1;
+}
+
+message UserCompanyNoticeListQuery{
+  int64 ptm = 1;//增量拉取,发布时间
+}
+
+message UserCompanyNoticeListQueryResponse{
+  repeated Notice data = 1;
+}
+
+message ReadNoticeUsersQuery{
+  int64 nid = 1;//通知id
+  int64 ctm = 2;//阅读时间
+  int64 limit = 3;//
+  bool read = 4;//已读为true,未读为false
+}
+message ReadNoticeUsersQueryResponse{
+  repeated User users = 2;//人员列表
+}
+
+message NoticeViewUsersQuery{
+  int64 nid = 1;//通知id
+}
+message NoticeViewUsersQueryResponse{
+  repeated User users = 1;
+}
+//标记已读
+message UserBatchReadNoticeQuery{
+  repeated int64 nids = 1;
+}
+message UserBatchReadNoticeQueryResponse{
+  repeated int64 platform = 1;//已读的平台公告id
+  repeated int64 company = 2;//已读的企业公告id
+}
+message PlatformNoticeEvent {
+  bytes query = 1;
+  repeated int64 cids = 2;
+  int32 action = 3;//1-add 2-up 3- del
+}
+
+

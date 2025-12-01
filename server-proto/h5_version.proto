@@ -1,0 +1,118 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbH5Version";
+
+import "remote_cmd.proto";
+
+enum H5VersionOS {
+    HVO_None = 0;
+    HVO_Mobile = 0x400; //移动端h5
+    HVO_PC = 0x800; //pc端h5
+    HVO_PCAdmin = 0x1000; //pc企业后台
+    HVO_FilePreview = 0x2000; //文件预览
+}
+
+message H5VersionListQuery {
+    H5VersionOS  os =1; //h5类型
+    int32  limit=2;//每页条数
+    int32  skip =3;//跳过条数
+}
+
+message H5VersionListQueryResponse {
+    int64  total=1;//总数
+    repeated H5Version list=2;//列表
+}
+
+message H5Version {
+    int64  id =1;//id
+    H5VersionOS  os =2;//h5类型
+    string version =3;//h5版本
+    string serverMinVersion =4;//支持服务端最小版本
+    string serverMaxVersion =5;//支持服务端最大版本
+    int64  ctm=6;//创建时间
+}
+
+message H5VersionAddQuery {
+    H5VersionOS  os =1;//h5类型
+    string version =2;//h5版本
+    string serverMinVersion =3;//支持服务端最小版本
+    string serverMaxVersion =4;//支持服务端最大版本
+}
+
+message H5VersionAddQueryResponse {
+}
+
+message H5VersionDeleteQuery {
+    int64  id =1;//id
+}
+
+message H5VersionDeleteQueryResponse {
+}
+
+message H5VersionUpdateQuery {
+    int64  id =1;//id
+    H5VersionOS  os =2;//h5类型
+    string version =3;//h5版本
+    string serverMinVersion =4;//支持服务端最小版本
+    string serverMaxVersion =5;//支持服务端最大版本
+}
+
+message H5VersionUpdateQueryResponse {
+}
+
+message H5VersionLatestQuery {
+    int64 os =1;//h5类型 H5VersionOS 同时获取多个，位或
+    string version =2;//服务器版本
+    bool NewPC =3;//新的pc端, 0.7.8之后
+}
+
+
+message H5VersionLatestQueryResponse{
+    H5VersionLatestMobile mobile=1;
+    H5VersionLatestPC pc=2;
+    H5VersionLatestPCAdmin admin=3;
+    H5VersionLatestFilePreview filePreview=4;
+    RemoteIpCmd ic = 5;
+}
+
+
+message H5VersionLatestMobile {
+    string apply =1;
+    string applyMoudles=2;
+    string applyApprove=3;
+    string attendance=4;
+    string applyTypeRecordList=5;
+}
+
+message H5VersionLatestPC {
+    string cloudDiskMyFile =1;
+    string cloudDiskOnlineEditing =2;    
+    string collections=3;
+    string approvalCenter=4;
+    string approvalApply=5;
+    string dailyRecordWrite=6;
+    string dailyRecordDetail=7;
+    string noticeDetail=8;
+    string approvalMoudles=9;
+    string customerService=10; // 客服系统url
+    string feedBack = 11;//反馈
+    string applyHistory = 12;//审批记录
+    string cloudDiskShareFile = 13;//
+    string statistics = 14;
+    string addCardDetail = 15;
+    string attendanceRule = 16;
+    string meeting = 17;
+}
+
+message H5VersionLatestPCAdmin {
+    string companyAdmin=1;
+    string companyAdminScheduleLogin=2;
+}
+
+message H5VersionLatestFilePreview {
+    string filePreview=1;
+} 

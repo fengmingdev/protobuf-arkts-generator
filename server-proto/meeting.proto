@@ -1,0 +1,201 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbMeeting";
+
+import "user.proto";
+
+//会议房间原数据
+message MeetingRoomMetadata{
+  string topic = 1;
+  int64 ctm = 2;//会议时间
+  int64 uid =3;//发起人uid
+  string uname = 4;//发起人名称
+  int64 camera =5;//全员摄像头状态 1表示全员禁用摄像头
+  int64 microPhone = 6;//全员麦克风状态 1-表示全员禁用麦克风
+  bool waterCode = 7;//是否开启水印
+}
+enum MeetingUserStatus{
+  MUS_Wait = 0;//待加入
+  MUS_Joined = 0x1;//加入过
+  MUS_Remove = 0x2;//被移除的
+}
+enum MeetingRoomRole{
+  MR_None = 0;
+  MR_Member = 0x4; //成员
+  MR_Admin = 0x8; //管理员
+}
+message MeetingUserMetadata{
+  UserInfo userInfo = 1;//用户相关信息
+  MeetingRoomRole role = 2;//会议室角色
+}
+enum MeetingPermissionReviewStatus{
+  MPRS_None = 0;
+  MPRS_Pass = 1;//同意
+  MPRS_Refuse = 2;//拒绝
+}
+
+message InitiateMeetingQuery{
+  string topic = 1;//会议主题
+  repeated int64 members = 2;//参会人员
+  int64 stm = 4;//不传则立即创建房间
+}
+
+message InitiateMeetingQueryResponse{
+  string no = 1;//视频会议号
+  string token = 2;//入会凭证
+  string joinUrl = 3;//会议链接
+}
+
+message JoinMeetingQuery{
+  string no = 1;
+  uint32 permission = 2;
+}
+message JoinMeetingQueryResponse{
+  string token = 1;
+  string joinUrl = 2;
+}
+enum MemberPermission{
+  MP_None = 0;
+  MP_CanPublish = 0x1;
+  MP_CanPublishData = 0x2;
+}
+enum MemberTrackSource{
+  MTS_None = 0;
+  MTS_CAMERA = 0x1;
+  MTS_MICROPHONE = 0x2;
+  MTS_SCREEN_SHARE =0x4;
+  MTS_SCREEN_SHARE_AUDIO = 0x8;
+}
+message UpMemberPermissionQuery{
+  repeated string identitys = 1;
+  uint32 permission = 2;//状态 高16位表示MemberPermission 低16位表示MemberTrackSource
+  string no = 3;//房间号
+}
+message UpMemberPermissionQueryResponse{}
+
+message PermissionApplyInfo{
+  int64 uid = 1;
+  string uname = 2;
+  uint32 permission = 3;
+  int64 status =4; //状态
+  int64 mtm = 5; //操作时间
+  string avatar = 6;//用户头像
+}
+
+//申请
+message PermissionApplyQuery{
+  string no = 1;//房间号
+  uint32 permission = 3;//申请权限
+  int64 uid = 4; // 申请人id
+  int64 total = 5;//待处理的数量-安卓需要
+}
+message PermissionApplyQueryResponse{}
+
+message PermissionApplyListQuery{
+  string no = 1;
+}
+message PermissionApplyListQueryResponse{
+  repeated PermissionApplyInfo list = 1;
+  string no = 2;
+}
+message PermissionApplyReviewQuery{
+  string no = 1;
+  int64 uid = 2;
+  uint32 permission = 3;
+  int64 status =4; //状态 MeetingPermissionReviewStatus
+}
+message PermissionApplyReviewQueryResponse{
+
+}
+
+
+message MeetingRoomListQuery{
+  int64 limit =1;
+  int64 skip = 2;
+  int64 id = 3;
+  bool fromAdmin = 4;
+  string topic = 5;
+  string no= 6;
+  int64 uid = 7;
+  int64 start = 8;
+  int64 end = 9;
+  string uname =10;
+}
+message MeetingRoom{
+  string no = 1;//会议号
+  string topic = 2;//主题
+  int64 uid = 3;//创建人id
+  string uname= 4;//创建人名称
+  int64 ctm = 5;//创建时间
+  int64 stm = 6;//开始时间
+  int64 etm = 7;//结束时间
+  int64 status = 8;//状态
+  int64 id = 9;
+  int64 join = 10;//参会人数
+}
+message MeetingRoomListQueryResponse{
+  repeated MeetingRoom list  =1;
+  int64 total = 2;
+}
+
+message MeetingRoomMemberUpQuery{
+  repeated int64 uids = 1;
+  int64 action  = 2;// 1-移除 2-邀请
+  string no = 3;
+}
+
+message MeetingRoomMemberUpQueryResponse{
+
+}
+
+message FinishMeetingQuery{
+  string no = 1;
+}
+message FinishMeetingQueryResponse{
+  
+}
+message MeetingAdminTransQuery{
+  int64 uid =1;
+  string no = 2;
+}
+
+message MeetingAdminTransQueryResponse{
+
+}
+message MeetingUser{
+  int64 uid = 1;
+  string uname = 2;
+  MeetingRoomRole admin = 3;
+  int64 status = 4;
+  string position = 5;//职位
+  string dept = 6;//部门信息
+  int64 userStatus = 7;//员工状态
+  string avatar = 8;//头像
+}
+message MeetingDetailQuery{
+  string no = 1;
+}
+message MeetingDetailQueryResponse{
+  MeetingRoom room = 1;
+  repeated MeetingUser users = 2;
+}
+
+message MeetingMetaDataUpQuery{
+  string no = 1;
+  MeetingRoomMetadata data = 2;
+}
+
+message MeetingMetaDataUpQueryResponse{
+
+}
+
+message MeetingConfig{
+  string url =1;//ip端口
+  string key = 2;//key
+  string secret = 3;//secret
+  string publicUrl = 4;//ip端口
+}

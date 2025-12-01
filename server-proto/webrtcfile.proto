@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+package pb;
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbWebRTCFile";
+
+enum FileDataType {
+	fileNone = 0;
+	sendFileInfo = 1;  	//发送文件时携带文件相关信息 携带(type、fileName、fileSize、fileIdentify)
+	readyResponse = 2; 	//回复发送方可以开始接收文件 携带(type、fileIdentify、isReady、startIndex)
+	completeResponse = 3;   //回复发送方文件接收完成 携带(type、fileIdentify、isReceiveComplete）
+	chunk = 4;		//文件分片传输信息 携带(type、fileIdentify、data、isSendComplete)
+}
+
+message FileDataChunk{
+	FileDataType type = 1;
+    string fileName = 2;
+    uint64 fileSize = 3;
+	string fileIdentify = 4; //文件表示符，以md5作为判断
+
+	bool isReady = 5; //是否可以开始接收文件
+	uint64 startIndex = 6; //传输文件开始位置	
+
+	bool isReceiveComplete = 7; //接收完毕
+
+	bool isSendComplete = 8; //发送完毕
+	bytes data = 9; //发文的文件二进制分片数据
+
+}

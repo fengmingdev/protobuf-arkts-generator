@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbShiftHand";
+
+message ShiftHandRemindQuery{
+  int64 gid= 1;
+}
+message ShiftHandRemindQueryResponse{
+
+}

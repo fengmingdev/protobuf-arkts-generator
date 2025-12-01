@@ -1,0 +1,12 @@
+node_modules/
+coverage/
+dist/
+.trae/
+*.log
+.DS_Store
+.proto-preprocessed
+
+
+# Generated protobuf outputs
+packages/
+packages-server/

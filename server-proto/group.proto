@@ -1,0 +1,432 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbGroup";
+// option objc_class_prefix = "V2_";
+
+import "types.proto";
+import "msg.proto";
+
+//群开关
+enum GroupSwitchConfig{
+  GSC_None = 0;
+  GSC_AllDisable = 0x1;//全员禁言
+  GSC_MsgRecall = 0x2;//多向撤回
+  GSC_MemberChange = 0x4;//群成员变更
+  GSC_MsgBeforeJoin = 0x8;//是否可拉取入群之前的[100]条消息
+  GSC_Anonymity = 0x10;//开启匿名
+  GSC_MemberDetail = 0x20; //客户群是否可查看他人资料
+}
+
+
+enum GroupRole{
+  GR_Guest = 0; //非群成员
+  GR_Member = 0x4; //群成员
+  GR_Admin = 0x8; //管理员
+  GR_Root = 0xF; //群主
+}
+
+enum GroupApplyStatus{
+  GAS_None = 0; //待审核
+  GAS_Pass = 1; //通过
+  GAS_Reject = 2; //拒绝
+}
+
+enum GroupStatus{
+  GS_None = 0;
+  GS_Dismiss = 0x8;//已解散
+}
+
+
+message GroupID{
+    int64 Gid = 1;
+    string realm = 10; //
+}
+
+//create a group
+message GroupCreateQuery{
+  string name = 1; //群昵称
+  string avatar = 2; //群头像
+  GroupType type = 3; //普通群需调用中心接口创建
+  GroupJoinType jt = 4; //加群方式
+  repeated MsgAddress uids = 5; //群成员,不包括创建人uid
+  MsgAddress executor = 6; //操作人
+  string intro = 7; //群简介
+  int64 did = 8;//部门id
+  int64 nonce = 9;//匿名群
+}
+
+// message IdName{
+//   int64 uid = 1; //用户id
+//   string name = 2; //昵称
+//   int64 admin = 3; //群成员角色
+// }
+
+
+message GroupCreateQueryResponse{
+    GroupInfo group = 1; //群信息
+    repeated MsgAddress errCompanyUids = 2; //不在同一公司的用户
+}
+
+//-----
+//invite to my group
+message GroupInviteQuery{
+    MsgAddress group = 1;
+    MsgAddress user = 2;
+}
+message GroupInviteQueryResponse{
+
+}
+message GroupInviteQueryEvent{ //msg content
+    MsgAddress group = 1;
+    MsgAddress inviter = 2;
+    bytes invitation = 4; //server side sign, if you call join query, you may need this
+}
+//-----
+
+//加群
+message GroupJoinQuery{
+  int64 gid = 1; //群id
+  repeated MsgAddress uids = 2; //待加入的用户id
+  MsgAddress executor = 3; //操作人
+  string fromRealm = 4; //通知来源的域 服务的填写
+  MsgAddress qrcode = 5; //扫码加群 分享人相关信息
+  bool fromAuto = 6;//是否是自动加群
+  string gname = 7;//server 赋值
+}
+
+message GroupJoinQueryResponse{
+  repeated MsgAddress errCompanyUids = 2; //开启内部沟通模式的人
+}
+
+message GroupJoinApplyEvent{
+  int64 gid = 1; //群id
+  repeated MsgAddress uids = 2; //待加入的用户id
+  MsgAddress executor = 3; //操作人
+  string fromRealm = 4; //通知来源的域
+  string gname = 5;//群名称
+}
+
+//获取加入的群聊
+message UserGroupListQuery{
+  int64 gid = 1; //群id 增量拉取 初始值为0
+  int64 limit = 2; //拉取个数
+}
+
+message UserGroupListQueryResponse{
+  repeated int64 gids = 1; //群id
+  string realm = 2;//域
+}
+
+//获取群成员列表，管理员会在最前面
+message GroupUserListQuery{
+  int64 gid = 1; //群id
+  int64 score = 2 [jstype=JS_STRING]; //增量拉取  初始值根据asc传
+  int64 limit = 3; //拉取个数
+  bool asc = 4; //true 升序拉取 普通用户在前面 false 降序拉取  管理员在前面
+}
+
+message GroupUserListQueryResponse{
+  repeated GroupUserInfo groupUsers = 1; //群成员
+}
+
+message GroupUserInfo{
+  int64 uid = 1; //用户id
+  pb.GroupRole admin = 2; //群成员角色
+  int64 ctm = 3; //创建时间
+  int64 mtm = 4; //修改时间
+  int64 silent = 5; // 禁言截止时间
+  string name = 6; //成员昵称
+  int64 score = 7 [jstype=JS_STRING]; //成员身份值 主要用于拉取用
+  int64 gid = 8;//群id
+  string realm = 9;//成员域
+}
+
+//群信息
+message GroupInfoListQuery{
+  repeated int64 gids = 1; //群id,单次查询上限100个
+  bool allEnum = 2;//是否使用全员群枚举
+}
+
+message GroupInfoListQueryResponse{
+  repeated GroupInfo groupInfo = 1; //群信息
+}
+
+//修改群信息
+message GroupInfoModifyQuery{
+  int64 gid = 1; //群id
+  repeated string avatar = 2; //群头像
+  repeated string name = 3; //群昵称
+  repeated int64 silent = 4; //群禁言时间
+  repeated GroupJoinType jt = 5; //加群方式
+  MsgAddress executor = 6; //操作人
+  repeated string intro = 7; //群简介
+  repeated int64 switches = 8;//群开关
+  string fromRealm = 9; //通知来源的域 服务的填写
+  repeated int64 nonce = 10;//
+}
+
+message GroupInfoModifyQueryResponse{
+
+}
+
+
+//获取用户在多个群的信息
+message GroupMembersInfoQuery{
+  repeated int64 gids = 1; //群id集合 单次上限20个
+  int64 uid = 2; //用户uid
+}
+
+message GroupMembersInfoQueryResponse{
+  repeated GroupUserInfo members = 1;//群成员信息
+}
+
+
+//获取指定群成员信息
+message GroupMemberInfoQuery{
+  int64 gid = 1; //群id
+  repeated int64 uids = 2;//用户id
+}
+
+message GroupMemberInfoQueryResponse{
+  repeated GroupUserInfo members = 1;//群成员信息
+}
+
+//添加管理员
+message GroupAdminAddQuery{
+  int64 gid = 1; //群id
+  repeated MsgAddress uids = 2; //群成员id
+  MsgAddress executor = 3; //操作人
+  string fromRealm = 4; //通知来源的域 服务端填写
+  string gname = 5;//server input
+}
+
+message GroupAdminAddQueryResponse{
+
+}
+
+//移除管理员
+message GroupAdminRemoveQuery{
+  int64 gid = 1; //群id
+  repeated MsgAddress uids = 2; //群成员id
+  MsgAddress executor = 3; //操作人
+  string fromRealm = 4; //通知来源的域 服务器填写
+  string gname = 5;//server input
+}
+
+message GroupAdminRemoveQueryResponse{
+
+}
+
+//创建群事件
+message GroupCreateEvent{
+  int64 gid = 1; //群id
+  repeated MsgAddress mems = 2; //群成员
+  MsgAddress executor = 3; //操作人
+  string fromRealm = 4;//通知来源的域 服务的填写
+  string gname = 5;//群名称
+  bool auto = 6;//是否自动创建
+}
+
+//获取群公告
+message GroupGetNoticeQuery{
+  int64 gid = 1;//群id
+}
+
+message GroupGetNoticeQueryResponse{
+  string content = 1;//公告内容
+  int64 uid = 2;//上传人id
+  int64 ctm = 3;//创建时间
+}
+
+//设置群公告
+message GroupSetNoticeQuery{
+  int64 gid = 1;//群id
+  string content = 2;//群公告内容
+}
+
+message GroupSetNoticeEvent{
+  int64 gid = 1;//群id
+  string realm = 2;//域
+}
+
+message GroupSetNoticeQueryResponse{
+
+}
+
+//群申请列表
+message GroupApplyListQuery{
+  int64 gid = 1; //群id
+  int64 mtm = 2; //增量拉取 初始值传大值 降序拉取
+  int64 limit = 3; //拉取个数 单次上限100
+}
+
+message GroupApplyListQueryResponse{
+  repeated GroupApplyInfo applies = 1; //群申请列表
+}
+
+message GroupApplyInfo{
+  int64 gid = 1; //群id
+  int64 uid = 2; //用户id
+  GroupApplyStatus status = 3; //状态
+  int64 mtm = 4; //操作时间
+  string realm = 5;//域
+  int64 juid = 6; //邀请人
+}
+
+//群申请审核
+message GroupApplyReviewQuery{
+  int64 gid = 1;//群id
+  int64 uid = 2; //用户id
+  GroupApplyStatus status = 3; //审核状态
+  MsgAddress executor = 4; //操作人
+  MsgAddress tid = 5; //被审核用户信息
+  int64 juid = 6; //邀请人id  服务端赋值
+  string fromRealm = 7; //通知来源的域 服务端填写
+  MsgAddress juser = 8;//邀请人信息
+  string gname = 9;
+}
+
+message GroupApplyReviewQueryResponse{
+  GroupApplyStatus status = 1;
+}
+
+//退群、踢人
+message GroupMemberLeaveQuery{
+  int64 gid = 1; //群id
+  repeated MsgAddress mems = 2; //群成员
+  MsgAddress executor = 3; //操作人
+  string fromRealm = 4; //通知来源的域 服务端填写
+  bool fromUserLeave = 5;//是否来自员工离职
+  string gname = 6;//
+}
+
+message GroupMemberLeaveQueryResponse{
+
+}
+
+//群主转让
+message GroupRootTransQuery{
+  int64 gid = 1;//群id
+  MsgAddress to = 2; //群成员
+  MsgAddress executor = 3; //操作人
+  string fromRealm = 4; //通知来源的域 服务端填写
+}
+
+message GroupRootTransQueryResponse{
+
+}
+
+//禁言群成员
+message GroupSilentUserQuery{
+  int64 gid = 1;//群id
+  repeated MsgAddress mems = 2; //群成员
+  MsgAddress executor = 3; //操作人
+  int64 silent = 4; //禁言截止时间
+}
+
+message GroupSilentUserQueryResponse{
+
+}
+//解散群
+message GroupDismissQuery{
+  int64 gid = 1;//群id
+  MsgAddress executor = 2;//操作人
+  string fromRealm = 3; //通知来源的域 服务端填写
+}
+message GroupDismissQueryResponse{
+
+}
+
+message GroupListInfo{
+  int64 gid = 1; //群id
+  string name = 2;//群名称
+  int64 uid = 3; //群主id
+  int64 cap = 4; //群成员数量
+  int64 type = 5;//群类型
+  int64 ctm = 6; //创建时间
+  int32 status = 7 ;//封禁状态
+  int64 disable = 8;//封禁天数
+  string disable_reason=9;//封禁原因  
+}
+
+message GroupManageQuery{
+    int64 skip = 1;//起始位置
+    int64 limit = 2;//数据条数
+    string name = 3;
+    repeated int64 uid = 4;
+    int64 startTime = 5;//开始时间
+    int64 endTime = 6;//结束时间
+}
+
+
+message GroupManageQueryResponse{
+  repeated GroupListInfo data=1;
+  int64 total = 2;
+}
+
+message GroupBanLogQuery{
+    int64 skip = 1;//起始位置
+    int64 limit = 2;//数据条数
+    string name = 3;//群名称
+    repeated int64 uid = 4;//群主
+    int64 startTime = 5;//开始时间
+    int64 endTime = 6;//结束时间
+}
+
+
+message GroupBanLogResponse{
+  repeated GroupListInfo data=1;
+  int64 total = 2;
+}
+
+//获取用户加入的所有群聊(仅限企业内部)
+message UserJoinGroupListQuery{
+  int64 uid = 1;//用户id
+}
+message UserJoinGroupListQueryResponse{
+  repeated int64 gids = 1;//加入的群id
+}
+
+message GroupUserRealmQuery{
+  repeated int64 gids = 1;
+}
+message GroupUserRealmQueryResponse{
+  repeated string realm = 2;
+}
+
+
+//获取群成员列表
+message GroupMemberListQuery{
+  repeated int64 gids = 1; //群id集合 单次上限20个
+}
+
+message GroupMemberListQueryResponse{
+  repeated GroupUserInfo members = 1;//群成员信息
+}
+
+//删除用户群关系（解散的群调用）
+message UserGroupRemoveQuery{
+  repeated int64 gids = 1; //群id
+}
+
+message UserGroupRemoveQueryResponse{
+
+}
+
+enum ImGroupBlack {
+  IMGB_None = 0;
+  IMGB_Black = 1;//黑名单
+  IMGB_White = 2;//白名单
+}
+
+message OpenGroupListQuery{
+  int64 gid = 1;
+  int64 limit = 2;
+}
+message OpenGroupListQueryResponse{
+  repeated GroupInfo groups = 1;
+}

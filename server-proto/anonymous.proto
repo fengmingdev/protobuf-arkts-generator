@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbAnonymous";
+// option objc_class_prefix = "V2_";
+
+import "user.proto";
+
+message AnonymousPreloginQuery{
+    // int32 os = 3; //
+    // bytes imei = 4; //
+    // bytes nonstr = 5;//
+    bytes pubKey = 6;//20 bytes keccak
+}
+message AnonymousPreloginQueryResponse{
+    bytes               key = 4;//
+    UserNode            gw  = 6; 
+}
+
+message AnonymousLoginQuery{
+    bytes val = 5;//make a sign for key
+}
+message AnonymousLoginQueryResponse{
+    bytes addr = 6;//
+}

@@ -1,0 +1,385 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbVersion";
+
+import "types.proto";
+
+message OsEntity{
+  int32 os = 1; //系统id
+  string desc = 2; //对应系统
+}
+
+message OsListQuery{
+
+}
+
+message OsListQueryResponse{
+  repeated OsEntity data = 1;
+}
+
+message VersionListQuery{
+  int32 os = 1; //系统id
+  int64 limit = 2 [jstype=JS_STRING];
+  int64 skip = 3;
+}
+
+message VersionListQueryResponse{
+  int64 total = 1;
+  repeated ZZVersion data = 2;
+}
+
+message ZZVersion{
+  int64 os = 1;
+  string version = 2;
+}
+
+message VersionUpgradeListQuery{
+  int64 skip = 1;
+  int64 limit = 2;
+}
+
+message VersionUpgradeListQueryResponse{
+  repeated VersionUpgradeEntity data = 1;
+  int64 total = 2;
+}
+
+message VersionUpgradeEntity{
+  int64 id = 1;
+  int32 os = 2; //系統
+  string version = 3; //版本号
+  string code = 4; //版本code
+  string minVersion = 5; //最小版本号
+  string url = 6; //下载地址
+  string size = 7; //包大小
+  string log = 8; //升级日志
+  int32 isForce = 9; //0非强制更新  1强制更新
+  int32 loginPrompt = 10; //0登录提示  1登录不提示
+  string firm = 11; //安卓已上架厂商 多个用英文逗号分割
+  string zipUrl = 12;
+  repeated string cnames = 13;
+  repeated string cids = 14;//允许更新的公司id
+}
+
+message VersionUpgradeCreateQuery{
+  int32 os = 2; //系統
+  string version = 3; //版本号
+  string code = 4; //版本code
+  string minVersion = 5; //最小版本号
+  string url = 6; //下载地址
+  string size = 7; //包大小
+  string log = 8; //升级日志
+  int32 isForce = 9; //0非强制更新  1强制更新
+  int32 loginPrompt = 10; //0登录提示  1登录不提示
+  string firm = 11; //安卓已上架厂商 多个用英文逗号分割
+  string zipUrl = 12;
+  string pdbUrl = 13;
+  repeated string cids = 14;//允许更新的公司id
+}
+
+message VersionUpgradeCreateQueryResponse{
+
+}
+
+message VersionUpgradeModifyQuery{
+  int64 id = 1;
+  int32 os = 2; //系統
+  string version = 3; //版本号
+  string code = 4; //版本code
+  string minVersion = 5; //最小版本号
+  string url = 6; //下载地址
+  string size = 7; //包大小
+  string log = 8; //升级日志
+  int32 isForce = 9; //0非强制更新  1强制更新
+  int32 loginPrompt = 10; //0登录提示  1登录不提示
+  string firm = 11; //安卓已上架厂商 多个用英文逗号分割
+  string zipUrl = 12;
+  string pdbUrl = 13;
+  repeated string cids = 14;//允许更新的公司id
+}
+
+message VersionUpgradeModifyQueryResponse{
+
+}
+
+message VersionUpgradeRemoveQuery{
+  int64 id = 1;
+}
+
+message VersionUpgradeRemoveQueryResponse{
+
+}
+
+message VersionCreateQuery{
+  int64 os = 1;
+  string version = 2;
+}
+
+message VersionCreateQueryResponse{
+
+}
+
+message FirmsListQuery{
+
+}
+
+message FirmsListQueryResponse{
+  repeated Firm data = 1;
+}
+
+message Firm {
+  string firm = 1; //厂商
+  string desc = 2; //厂商描述
+}
+
+
+message OsFirmsListQuery{
+
+}
+
+message OsFirmsListQueryResponse{
+  repeated OsFirms data = 1;
+}
+
+message OsFirms{
+  string firm = 1; //厂商
+  string desc = 2; //厂商描述
+  string version = 3; //版本号
+  int32 status = 4; //1上架  2下架
+}
+
+message OsFirmsCreateQuery{
+  string firm = 1; //厂商
+  string version = 2; //版本
+  int32 status = 3; //1上架 2下架
+}
+
+message OsFirmsCreateQueryResponse{
+
+}
+
+message OsFirmsStatusModifyQuery{
+  string firm = 1;
+  int32 status = 2; //1上架 2下架
+}
+
+message OsFirmsStatusModifyQueryResponse{
+
+}
+
+enum VersionUpgradePrompt{
+  VUP_Prompt = 0;  //提示
+  VUP_None   = 1; //不提示
+}
+
+enum FirmVersionStatus{
+  NoneVersionStatus = 0;
+  Up                = 1;  //上架
+  Down              = 2;  //下架
+}
+
+message AppFirms{
+  string            firm    = 1; //厂商
+  string            version = 2; //版本号
+  FirmVersionStatus status  = 3; //状态
+}
+
+//版本升级检测
+message VersionCheckQuery{
+  OSys os = 1;
+}
+
+//版本检测响应
+message VersionCheckQueryResponse{
+  string               version        = 1; //当前最新版本号
+  string               code           = 2; //版本code
+  string               url            = 3; //下载地址
+  string               size           = 4; //包大小
+  string               log            = 5; //升级日志
+  bool                 isForce        = 6; //是否强制更新
+  string               minVersion     = 7; //最小强制更新版本号
+  VersionUpgradePrompt loginPrompt    = 10; //登录提示
+  repeated AppFirms    firms          = 11; //安卓各厂商版本状态
+  string               userVersion    = 13; //最新用户协议版本
+  string               privacyVersion = 14; //最新隐私政策版本
+  string firm = 15; //安卓已上架厂商，多个用英文逗号分隔
+  string zipUrl = 16;//压缩包地址
+  repeated int64 cids = 17;
+}
+
+message SupportClientVersion{
+  string version = 1;//最高版本
+  OSys os = 2;//系统
+  string minVersion = 3;//最小版本
+}
+
+
+message ServerLink{
+  string name = 1;//服务名字
+  string link = 2;//下载链接
+}
+message ServerVersion{
+  int64 versionCode = 1;//版本号
+  string version = 2;//版本
+  int64 ctm = 3;//创建时间
+  string desc = 4;//版本说明
+  string linuxLinks = 5;//下载链接压缩包
+  string winLinks = 6;//下载链接压缩包
+  repeated SupportClientVersion supportClient = 7;//支持的版本记录
+  repeated string cids = 8;//允许更新的公司id
+  string upSql = 9;//更新的sql
+  repeated string cnames = 10;//公司名称
+  string sqlLink = 11;//sql包链接
+}
+message ServerVersionCheckQuery{
+  string realm = 1;//公司域
+  int64 versionCode = 2;//当前版本
+  bool last = 3;//只获取最新版本
+}
+
+message ServerVersionCheckQueryResponse{
+  repeated ServerVersion list = 1;//版本列表
+}
+
+message ServerVersionUpQuery{
+  string hash = 1;
+}
+message ServerVersionUpQueryResponse{
+
+}
+//版本更新
+message ServerVersionSaveQuery{
+  int64 versionCode = 1;//编辑时传
+  string version = 2;//版本
+  string desc = 3;//更新说明
+  string upSql = 4;//更新sql
+  string linuxLink = 5;//linux下载链接
+  string winLink = 6;//win下载链接
+  repeated string cids = 7;//允许更新的公司id
+  repeated SupportClientVersion supportClient = 8;//支持的版本
+  string sqlLink = 9;//完整的sql包链接
+}
+message ServerVersionSaveQueryResponse{
+
+}
+
+message ServerVersionListQuery{
+  string version = 1;
+  int64 skip = 2;
+  int64 limit = 3;
+}
+message ServerVersionListQueryResponse{
+  repeated ServerVersion data= 1;
+  int64 total = 2;
+}
+
+message ServerVersionQuery{
+
+}
+message ServerVersionQueryResponse{
+  ServerVersion now = 1;
+  OSys os = 2;
+  string realm = 3;
+}
+message ServerSupportQuery{
+  OSys os = 1;
+}
+
+message ServerSupportQueryResponse{
+  OSys os = 1;
+  string version = 2;
+  string minVersion = 3;
+  string companyName  = 4;
+  bool serverUp  = 5;//服务端是否需要更新
+  string nowVersion = 6;//服务器当前版本
+  ServerVersion now = 7;//当前版本信息
+  ServerVersion last = 8;//最新版本信息
+}
+
+message ServerVersionDelQuery{
+  string version = 1;
+}
+message ServerVersionDelQueryResponse{
+
+}
+
+message ClientVersionUpgradeEvent{
+  repeated int64 cids = 1;
+}
+
+message CompanyServerVersionReportQuery{
+  string realm = 1;
+  string version= 2;
+  string serialNum = 3;//证书序列号
+}
+message CompanyServerVersionReportQueryResponse{
+  ServerVersion versionInfo = 1;
+}
+message CompanyServerVersionLog{
+  int64 cid = 1;
+  int64 ctm = 2;
+  string version = 3;
+  int64 versionCode = 4;
+}
+message CompanyServerVersionLogQuery{
+  int64 cid = 1;
+  int64 limit = 2;
+  int64 skip = 3;
+}
+message CompanyServerVersionLogQueryResponse{
+  repeated CompanyServerVersionLog data = 1;
+  int64 total = 2;
+}
+
+message ClientVersionLastQuery{
+  int64 os = 1;
+}
+message ClientVersionLastQueryResponse{
+  repeated ClientVersionDownload data = 1;
+}
+message ClientVersionDownloadSaveQuery{
+  int64 id = 1;
+  OSys os = 2;
+  string version = 3;
+  string serverVersion = 4;
+  string link = 5;
+  string desc = 6;
+  int64 mtm = 7;
+  string hash = 8;
+  int64 size = 9;
+
+}
+message ClientVersionDownloadSaveQueryResponse{
+
+}
+message ClientVersionDownload{
+  OSys os = 1;
+  string version = 2;
+  string serverVersion = 3;
+  int64 size = 4;
+  string hash = 5;
+  int64 ctm = 6;
+  string link = 7;
+  string desc = 8;
+  int64 id = 9;
+  int64 mtm = 10;
+}
+message ClientVersionDownloadQuery{
+  OSys os = 1;
+  int64 skip = 2;
+  int64 limit = 3;
+}
+message ClientVersionDownloadQueryResponse{
+  repeated ClientVersionDownload list = 1;
+  int64 total = 2;
+}
+
+message ClientVersionDownloadDelQuery{
+  repeated int64 ids = 1;
+}
+message ClientVersionDownloadDelQueryResponse{
+
+}

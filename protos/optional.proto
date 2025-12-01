@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+package opt;
+
+import "enum.proto";
+
+message Opts {
+  optional int32 a = 1;
+  optional string s = 2;
+  optional bytes b = 3;
+  optional ecase.Status st = 4;
+}

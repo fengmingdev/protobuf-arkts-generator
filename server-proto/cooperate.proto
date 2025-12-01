@@ -1,0 +1,131 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbCooperate";
+
+
+
+//协同文档类型
+enum CooperateDocType{
+  CDT_None = 0;
+  CDT_Word = 1;//word
+  CDT_Excel = 2; //excel
+}
+
+//新建或本地转协同文档
+message CooperateDocOptQuery{
+  int64 fid = 1; //文件id 本地转协同文档需传值
+  CooperateDocType docType = 2; //文档类型
+  CooperateDocEditor editor = 3;//协作者
+  string fname = 4; //文件名
+  int64 pid = 5; //父级目录id
+  string secret = 6; //加密文件转协同文件时需传解密密钥
+  string link = 7; //本地转协同文件地址
+}
+
+message CooperateDocEditorInfo{
+  int64 id = 1;//对应id
+  int64 permissions = 2;//对应权限  DownloadType
+}
+
+message CooperateDocEditor{
+  repeated CooperateDocEditorInfo uids = 1; //协作者用户
+  repeated CooperateDocEditorInfo gids = 2; //协作者群
+  repeated CooperateDocEditorInfo dids = 3; //协作者部门
+}
+
+message CooperateDocOptQueryResponse{
+  int64 fid = 1; //协同文档id
+  string fileUrl = 2; //文件地址
+}
+
+//协作者修改
+message CooperateDocPermissionModifyQuery{
+  int64 fid = 1; //文件id
+  CooperateDocEditor modifyEditor = 2;//被修改的协作者
+  CooperateDocEditor addEditor = 3;//新增的协作者
+  CooperateDocEditor removeEditor = 4; //被删除的协作者
+}
+
+message CooperateDocPermissionModifyQueryResponse{
+
+}
+
+//协同编辑配置获取
+message CooperateDocConfigQuery{
+  int64 fid = 1; //文件id
+}
+
+message CooperateDocConfigQueryResponse{
+  string config = 1; //json配置
+  string jsUrl = 2; //js地址
+  string fileUrl = 3; //文件地址
+}
+
+//协同编辑回调
+message CooperateDocCallBackQuery{
+  string key = 1;
+  int32 status = 2;
+  string url = 3;
+  int32 forcesavetype = 4;
+}
+
+message CooperateDocCallBackQueryResponse{
+  int32 error = 1;
+}
+
+//协作者列表
+message CooperateDocEditorListQuery{
+  int64 fid = 1; //文件id
+}
+
+message CooperateDocEditorListQueryResponse{
+  CooperateDocEditor editor = 1; //协作者信息
+  string fileUrl = 2; //文件地址
+}
+
+//获取自己对该文件的对应权限
+message CooperateDocPermissionInfoQuery{
+  int64 fid = 1;//文件id
+}
+
+message CooperateDocPermissionInfoQueryResponse{
+  int64 permission = 1; //对应权限 DownloadType
+  int64 uid = 2; //文件所属者id
+}
+
+//协同编辑文档权限申请处理
+message CooperateDocApplyOptQuery{
+  int64 fid = 1; //文件id
+  int64 permission = 2; //申请权限
+  bool agree = 3; //true 同意  false 拒绝
+  int64 applyUid = 4; //申请人id
+  string fname = 5; //文件名 服务器赋值
+}
+
+message CooperateDocApplyOptQueryResponse{
+  int64 smid = 1; //消息id
+}
+
+
+enum CooperateDocPermissionType{
+  CDPT_Uid = 0; //指定人
+  CDPT_Group = 1; //指定群
+  CDPT_Dept = 2; //指定部门
+}
+
+//获取指定人|群|部门协同文档权限
+message CooperateDocPermissionQuery{
+  int64 id = 1; //对应id
+  CooperateDocPermissionType type = 2;//指定类型
+  int64 fid = 3; //文件id
+}
+
+message CooperateDocPermissionQueryResponse{
+  int64 permission = 1; //对应权限
+  int64 uid = 2; //文件所属者id
+  string fileName = 3; //文件名称
+}

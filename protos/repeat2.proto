@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+package rpt2;
+
+import "enum.proto";
+import "oneof.proto";
+
+message Reps {
+  repeated bytes b = 1;
+  repeated ecase.Status rs = 2;
+  repeated oftest.Choice rmsg = 3;
+}

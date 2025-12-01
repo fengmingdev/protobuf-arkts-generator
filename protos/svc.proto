@@ -1,0 +1,11 @@
+syntax = "proto3";
+
+package svc;
+
+import "alias_a.proto";
+import "alias_b.proto";
+
+service Demo {
+  rpc UseA(aliasA.Common) returns (aliasB.Common) {}
+  rpc UseB(aliasB.Common) returns (aliasA.Common) {}
+}

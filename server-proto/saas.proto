@@ -1,0 +1,13 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbSaas";
+
+message SaasServerCreateEvent{
+  int64 cid= 1;
+  int64 startPort = 2;
+  int64 redisDb = 3;
+}

@@ -1,0 +1,213 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbReport";
+
+import "msg.proto";
+//举报原因
+enum ReportReason{
+  RER_None = 0;
+  RER_Dander = 1;//危险行为
+  RER_Insult = 2;//侮辱谩骂
+  RER_Ad = 3;//垃圾广告，售卖接货
+  RER_Politics = 4;//时政不实信息
+  RER_Porn = 5;//色情
+  RER_Other = 6;//其他
+}
+//举报对象类型
+enum ReportObjectType{
+  REOT_None = 0;
+  REOT_User = 1;//举报用户
+  REOT_GROUP = 2;//举报群
+  REOT_Customer = 3;//举报客户
+}
+
+message ReportMsg{
+  repeated MsgMessage msgs =3;//消息记录
+}
+message ReportCreateQuery{
+  int64 objectId = 1;//举报对象id
+  ReportMsg reportMsg = 2;//举报的消息记录
+  repeated string evidence = 3;//证据
+  string description = 4;//举报说明
+  ReportObjectType objectType = 5;//举报对象类型
+  int64 reasonId = 6;//举报原因id
+  int64 realm =7;//公司域
+  string objectName = 8;//举报对象名称用户名或者群聊名
+  string reasonTitle = 9;//举报原因文字
+  string uname = 10;//举报人名字
+  int64 subCid = 11;//所属企业
+}
+message ReportCreateQueryResponse{
+
+}
+
+//列表请求
+message ReportListQuery{
+  string keyword = 1;//搜索关键词
+  int64 checkStatus = 2;//审核状态
+  int64 start = 3;//开始日期毫秒时间戳
+  int64 end = 4;//结束日期毫秒时间戳
+  int64 skip = 5;
+  int64 limit = 6;
+  ReportObjectType type = 7;//举报类型
+}
+message ReportRecord{
+  int64 id = 1;//举报id
+  int64 uid=2;//举报人
+  string uname = 3;//举报人名字
+  int64 objectId = 4;//被举报对象id
+  string objectName = 5;//被举报对象名字
+  string content = 6;//举报内容
+  int64 checkStatus = 7;//审核状态
+  int64 ctm = 8;//举报时间
+  ReportMsg msg = 9;//消息记录
+  string reasonTitle = 10;//举报原因title
+  string evidence = 11;//举报证据
+  string phone = 12;//举报人电话
+  string objectPhone = 13;//被举报对象电话
+  ReportObjectType type = 14;//举报类型
+  string fromCname = 15;//举报人企业名称
+  string toCname = 16;//被举报人企业名称
+}
+message ReportListQueryResponse{
+  int64 total= 1;//总数
+  repeated ReportRecord data = 2;//记录列表
+}
+enum ReportCheckAction{
+  RECA_None =0;
+  RECA_Confirm = 1;//确认
+  RECA_Del = 2;//删除
+}
+message ReportCheckQuery{
+  int64 id =1;//操作id
+  ReportCheckAction action = 2;//操作
+}
+message ReportCheckQueryResponse{
+
+}
+enum ReportCheckRes{
+  RECR_None = 0;
+  RECR_Valid = 1;//有效
+  RECR_Invalid = 2;//无效
+  RECR_Spite = 3;//恶意
+}
+
+message PlatformReportCreateQuery{
+  int64 objectId = 1;//举报对象id
+  ReportMsg reportMsg = 2;//举报的消息记录
+  repeated string evidence = 3;//证据
+  string description = 4;//举报说明
+  ReportObjectType objectType = 5;//举报对象类型
+  int64 reasonId = 6;//举报原因
+  int64 realm =7;//公司域
+  string objectName = 8;//举报对象名称用户名或者群聊名
+  string reasonTitle = 9;//举报原因文字
+}
+message PlatformReportCreateQueryResponse{
+
+}
+
+message PlatformReportListQuery{
+  int64 skip = 1;
+  int64 limit = 2;
+  string uphone = 3;//举报人账号
+  int64 status = 4;//审核状态
+  int64 startTime = 5;//开始日期毫秒时间戳
+  int64 endTime = 6;//结束日期毫秒时间戳
+  ReportObjectType type = 7;//举报类型
+}
+
+message PlatformReportRecord{
+  int64 id = 1;//举报id
+  int64 uid=2;//举报人
+  string uname = 3;//举报人名字
+  string uphone = 4;//举报人账号
+  int64 objectId = 6;//被举报对象id
+  string objectName = 7;//被举报对象名字
+  string objectPhone = 8;//被举报人账号
+  string content = 9;//举报内容
+  int64 checkStatus = 10;//审核状态
+  int64 ctm = 11;//举报时间
+  int64 cid = 12;//审核人id
+  int64 mtm = 13;//审核时间
+  ReportMsg msg = 14;//消息记录
+  ReportCheckRes checkRes = 15;//审核结果
+  repeated string evidence = 16;//举报证据
+  int64 checkId = 17;//审核人id
+  string warn = 18;//警告内容
+  string checkName = 19;//审核人名字
+  int64 disable = 20;//封禁时间
+  string reason = 21;//封禁原因
+  ReportObjectType objectType = 22;//举报类型
+  string fromCname = 23;//举报人企业名称
+  string toCname = 24;//被举报人企业名称
+  string reasonTitle = 25;//举报原因类型
+  int64 utype = 26;//举报人身份
+}
+
+message PlatformReportListQueryResponse{
+  int64 total= 1;//总数
+  repeated PlatformReportRecord data = 2;//记录列表
+}
+
+message PlatformWarnEvent{
+  string warn = 1;//警告内容
+}
+
+message PlatformReportCheckQuery{
+  repeated int64 ids = 1;//举报id
+  ReportCheckRes check = 3;//处理操作
+  int64 day = 4;//封禁天数
+  string warn = 5;//警告内容
+  string reason = 6;//封禁原因
+}
+
+message PlatformReportCheckQueryResponse{
+}
+
+message PlatformReportGetQuery{
+  int64 id = 1;//举报id
+}
+
+message PlatformReportGetQueryResponse{
+  PlatformReportRecord data = 1;
+}
+
+message ReportReasonListQuery{
+
+}
+message ReportReasonGetQuery{
+  int32 reasonId = 1;//原因id
+}
+
+message ReportReasonGetQueryResponse{
+  string content = 1;//举报内容
+}
+
+message ReportReasonData{
+  int64 id = 1;
+  string title = 2;
+}
+message ReportReasonListQueryResponse{
+  repeated ReportReasonData data = 1;
+}
+message ReportMsgQuery{
+  int64 id = 1;
+}
+message ReportMsgQueryResponse{
+  repeated string msgs = 1;
+}
+
+message PushReportQuery{
+  string realm = 1;//公司域
+  ReportCreateQuery query = 2;//举报信息
+  int64 uid=3;//
+  int64 subCid = 4;//多企业传对应的公司ID
+}
+message PushReportQueryResponse{
+
+}

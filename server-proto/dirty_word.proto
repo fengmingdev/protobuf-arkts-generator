@@ -1,0 +1,78 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbDirtyWord";
+
+message SaveDirtyWordQuery{
+  int64 id = 1;
+  string word = 2;
+}
+message SaveDirtyWordQueryResponse{
+
+}
+message DirtyWord{
+  string word = 1;
+  int64 status = 2;
+  int64 uid = 3;
+  string uname = 4;
+  int64 ctm = 5;
+}
+message DirtyWordQuery{
+  int64 mtm = 1;
+  int64 limit = 2;
+  int64 skip = 3;
+  string keyword = 4;
+}
+
+message DirtyWordQueryResponse{
+  repeated DirtyWord words = 1;
+  int64 total = 2;
+}
+
+message DirtyWordSaveQuery{
+  repeated string words = 1;
+  int64 action = 2;//0-添加，1-删除
+}
+message DirtyWordSaveQueryResponse{
+
+}
+
+enum DirtyWordMangeMethod{
+  DWMM_None = 0;//只记录日志
+  DWMM_Remind = 0x1;//提醒
+  DWMM_Stop = 0x2;//阻止
+}
+
+message DirtyWordTiggerEvent{
+  int64 uid = 1;
+  repeated string words = 2;
+  int64 ctm = 3;
+}
+message DirtyWordLog{
+  int64 uid = 1;
+  string uname = 2;
+  string position = 3;
+  int64 ctm = 4;
+  string word = 5;
+}
+message DirtyWordLogQuery{
+  string keyword = 1;
+  int64 limit = 2;
+  int64 skip = 3;
+}
+message DirtyWordLogQueryResponse{
+  repeated DirtyWordLog list = 1;
+  int64 total = 2;
+}
+
+message DirtyWordSyncQuery{
+  int64 limit = 1;
+  int64 skip = 2;
+}
+message DirtyWordSyncQueryResponse{
+  int64 total = 1;
+  repeated string words = 2;
+}

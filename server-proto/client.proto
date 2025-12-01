@@ -1,0 +1,417 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbClient";
+
+import "company.proto";
+import "meta.proto";
+
+//企业展示信息
+message DisplayCompanyInfo{
+  string companyAvatar = 1;//企业头像
+  string companyName = 2;//企业名称
+  repeated string adminName = 3;//管理员名字
+  string name = 4;//员工名字
+  string disPhone = 5;//展示电话
+  string dept = 6;//部门名称
+  int64 did = 7;//部门id
+  repeated string superiorName = 8;//直属上级名字
+  string position = 9;//岗位名称
+  repeated int64 adminUid = 10;//管理员id
+  int64 gid = 11;//群id
+}
+
+//查询企业展示信息query
+message GetDisplayCompanyQuery{
+}
+
+//查询企业展示信息response
+message GetDisplayCompanyQueryResponse{
+  DisplayCompanyInfo data = 1;//企业信息列表
+}
+
+enum Identify{
+  None_Identify = 0;//无身份
+  Staff_Identify = 1;//员工身份
+  Leader_Identify = 2;//负责人身份
+  Admin_Identify = 3;//管理员身份
+}
+
+//部门信息
+message DeptInfo{
+  int64 did = 1;//部门id
+  string deptName = 2;//部门名称
+  int64 count = 3;//部门人数
+  int64 sort = 4;//排序，小的在前面
+}
+
+//员工信息
+message StaffInfo{
+  string name = 1;//名字
+  int64 uid = 2;//id
+  string position = 3;//岗位
+  string avatar = 4;//头像
+  Identify identify = 5;//身份
+  int64 sort = 6;//当前部门下排序，小的在前面
+}
+
+message GetDepartmentStructureQueryResponse{
+  repeated DeptInfo dept = 1;//部门信息
+  repeated StaffInfo staff = 2;//领导信息
+}
+
+message GetDepartmentStructureQuery{
+  int64 did = 1;//部门id
+  string keywords = 2;//用于搜索的关键字
+}
+
+//获取公司或指定部门信息
+message GetSubCompanyDepartmentStructureQuery{
+  int64 did = 1;//部门id
+  int64 subcid =2;//子公司id
+}
+
+//部门树请求
+message GetDeptTreeQuery{
+
+}
+//部门树响应
+message GetDeptTreeQueryResponse{
+  repeated CompanyDept data =1;
+}
+
+message GetDeptUserQuery{
+  repeated int64 did = 1;//部门id
+}
+
+message GetDeptUserQueryResponse{
+  repeated int64 uid = 1;//用户id
+  repeated DeptInfo dept = 2;//各部门用户数
+}
+
+message UserGetAllQuery{
+  int64 mtm = 1;//最后修改时间
+}
+
+message UserGetAllQueryResponse{
+  repeated int64 add = 1;//修改时间后增加的员工
+  repeated int64 leave = 2;//修改时间后离职的员工
+  repeated int64 del = 3;//修改时间后删除的员工
+  repeated int64 cancel = 4;//修改时间后注销账号的员工
+  int64 mtm = 5;//下次查询传入的mtm值
+  repeated int64 freeze = 6;//冻结的员工ID
+}
+
+//模板模块类型
+enum LogModuleType{
+  LMT_Text = 0;//文本
+  LMT_Image = 1;//图片
+  LMT_File = 2;//文件
+}
+
+//模板模块详情
+message LogTemplateDetail{
+  string title = 1; //模块标题
+  string content = 2; //内容
+  string tip = 3; //提示文字
+  LogModuleType type = 4;//内容类型
+  int64 switches = 5;//LogTemplateSwitches
+  repeated MsgMetaContent meta = 6;
+}
+
+enum LogTemplateSwitches{
+  LTS_None = 0;
+  LTS_Requires = 0x1;//必填
+}
+
+//日志模板适用范围
+enum LogTemplateUseType{
+  LTUT_None = 0;//默认全公司
+  LTUT_Uid = 1;//适用用户
+//  LTUT_Did = 2;//适用部门
+}
+
+//日志模板适用范围对象
+message LogTemplateUseObj{
+  int64 oid =1;//对应id
+  LogTemplateUseType ot = 2;//适用对象类型
+}
+
+//日志模板接收对象类型
+enum LogTemplateRevType{
+  LTRT_None = 0;
+  LTRT_DeptLeader = 1;//部门负责人
+  LTRT_DirectLeader = 2;//直属上级
+  LTRT_User = 3;//指定人员
+}
+
+//日志模板接收范围对象
+message LogTemplateRevObj{
+  int64 id = 1;//对应id
+  LogTemplateRevType rt = 2;//接收对象类型
+}
+
+//模板
+message LogTemplate{
+  int64 id = 1;//日志模板id
+  string name = 2; //日志模板名称
+  LogTemplateContent content = 3;//日志模板内容
+  int64 ctm = 4;//创建时间
+  int64 uid = 5;//模板创建人uid
+  repeated int64 uids = 8;//接收人具体uid
+}
+
+message LogTemplateContent{
+  repeated LogTemplateDetail details = 1; //模板内容
+  repeated LogTemplateRevObj receiver = 2;//接收人范围
+  repeated LogTemplateUseObj range = 3;//适用范围
+  repeated int64 uids = 4;//接收人uid
+  repeated int64 add = 5;//手动添加的uid
+}
+
+//日志
+message Log{
+  int64 lid = 1;//日志id
+  string name = 2;//日志名称
+  LogTemplate log = 3;//日志内容
+  int64 ctm = 4;//创建时间
+  int64 unRead = 5;//未读人数
+  repeated int64 readUser = 6;//已读用户uid
+  repeated int64 unReadUser = 7;//未读用户uid
+  repeated int64 uids = 8;//接收人uid
+  int64 uid = 9;//上传人
+  int64 mtm = 10;//最后修改时间
+  int64 tid = 11;//使用的日志模板id
+  int64 commentNum = 12;//评论数
+  repeated LogComment comments = 13;//评论
+  int64 subCid = 14;//子公司ID
+  string subCname = 15;//子公司名称
+}
+
+//写日志
+message LogCreateQuery{
+  repeated int64 uids = 1;//抄送人
+  LogTemplate log = 2;//日志内容
+}
+
+message LogCreateQueryResponse{}
+
+message LogDeleteQuery{
+  repeated int64 lid = 1;//日志id
+}
+
+message LogDeleteQueryResponse{
+}
+
+//日志详情
+message LogGetQuery{
+  int64 lid = 1;//日志id
+  LogListType type = 2;//日志类型
+}
+
+message LogGetQueryResponse{
+  Log log = 1;//日志内容
+  Log last = 2;//上一条日志
+  Log next = 3;//下一条日志
+}
+
+message LogUpdateQuery{
+  int64 lid = 1;//日志id
+  LogTemplate log = 2;//日志内容
+}
+
+message LogUpdateQueryResponse{
+  repeated int64 uids = 1;//抄送用户
+}
+
+enum LogListType{
+  LLT_None = 0;
+  LLT_Submit = 1;//我提交的
+  LLT_Rec = 2;//我收到的
+}
+
+enum LogReadState{
+  LRS_None = 0;
+  LRS_Read = 1;//已读
+  LRS_Unread = 2;//未读
+}
+
+message LogListQuery{
+  LogListType type = 1;//列表查询类型
+  int64 ctm = 2;//时间增量拉取
+  int64 limit = 3;//拉取条数
+  bool greater = 5;//true查询大于ctm的列表,false查询小于ctm的列表
+  LogReadState read = 6;//已读状态
+  repeated int64 uids = 7;//筛选用户
+  int64 start = 8;//起始时间
+}
+
+message LogListQueryResponse{
+  repeated Log logs = 1;//日志数据
+}
+
+message GetLatestLogQuery{}
+
+message GetLatestLogQueryResponse{
+  repeated int64 uids = 1;//抄送人
+  Log log = 2;//日志内容
+}
+
+//获取所有向我发送过日志的用户
+message GetSendLogUserQuery{}
+
+message GetSendLogUserQueryResponse{
+  repeated int64 uids = 1;//所有向我发送过日志的用户
+}
+
+//获取指定年份有日志的月份
+message GetExistLogMonthQuery{
+  int64 year = 1;//年份
+  LogListType type = 2;//日志列表类型
+}
+
+message GetExistLogMonthQueryResponse{
+  repeated int64 month = 2;//月份
+}
+
+//定时任务间隔时间
+enum CronIntervalTime{
+  CIT_None = 0;
+  CIT_Minute = 1;//每分钟
+  CIT_Hour = 2;//每小时
+  CIT_Day = 3;//每天
+  CIT_Week = 4;//每周
+  CIT_Month = 5;//每月
+}
+
+enum CronTaskType{
+  CTT_None = 0;
+  CTT_AttendDailyLog = 1;//考勤日报
+}
+
+message CronContent{
+  int64 id = 1;//
+  CronIntervalTime interval = 2;//间隔
+}
+
+message CronTaskQuery{
+  repeated int64 id = 1;//任务id
+}
+
+message LogTemplateListQuery{
+  int64 ctm = 1;//初始传极大值
+  int64 limit = 2;//条数
+}
+
+message LogTemplateListQueryResponse{
+  repeated LogTemplate data = 1;//日志模板数据
+}
+
+message LogTemplateAddQuery{
+  repeated LogTemplateDetail details = 1; //模板内容
+  string name = 2; //日志模板名称
+  repeated LogTemplateRevObj receiver = 3;//接收人范围
+  repeated LogTemplateUseObj range = 4;//适用范围
+}
+
+message LogTemplateAddQueryResponse{}
+
+message LogTemplateUpdateQuery{
+  int64 id = 1;//日志模板id
+  repeated LogTemplateDetail details = 2; //模板内容
+  string name = 3; //日志模板名称
+  repeated LogTemplateRevObj receiver = 4;//接收人范围
+  repeated LogTemplateUseObj range = 5;//适用范围
+}
+
+message LogTemplateUpdateQueryResponse{}
+
+
+message LogTemplateDeleteQuery{
+  int64 id = 1;//日志模板id
+}
+
+message LogTemplateDeleteQueryResponse{}
+
+message LogTemplateGetQuery{
+  int64 id = 1;//日志模板id
+}
+
+message LogTemplateGetQueryResponse{
+  LogTemplate data = 1;//日志模板数据
+}
+
+message LogTemplateAllQuery{}
+
+message LogTemplateAllQueryResponse{
+  repeated LogTemplate data = 1;//日志模板数据
+}
+
+enum LogCommentType{
+  LCT_None = 0;//评论
+  LCT_Reply = 1;//回复
+}
+
+message LogComment{
+  int64 cid = 1;//日志评论id
+  int64 lid = 2;//日志id
+  string name = 3;//日志名称
+  string content = 4;//日志评论
+  int64 ctm = 5;//创建时间
+  int64 uid = 6;//创建人
+  string uname = 7;//创建人名字
+  string avatar = 8;//头像
+  int64 tuid = 9;//被回复人Uid
+  string touname = 10;//被回复人名称
+  string toavatar = 11;//被回复人头像
+  string reply = 13;//被回复内容
+  LogCommentType ctype = 14;//评论类型(0是评论，1是回复)
+}
+//日志评论添加
+message LogCommentAddQuery{
+  int64 lid = 1;//日志ID
+  int64 tcid = 2;//被回复评论id
+  string content = 3;//评论内容
+}
+message LogCommentAddQueryResponse{
+
+}
+//评论删除
+message LogCommentDelQuery{
+  int64 cid = 1;//评论id
+}
+message LogCommentDelQueryResponse{
+
+}
+
+message MyManageDeptQuery{
+
+}
+message MyManageDeptQueryResponse{
+  repeated int64 dids = 1;
+  repeated Dept depts = 2;
+  repeated Dept treeDept= 3;
+}
+
+message DeptQuery{
+  repeated int64 dids = 1;
+}
+
+message DeptQueryResponse{
+  repeated Dept depts = 1;
+}
+
+message CompanyNormalUids{
+  int64 subCid = 1;
+  repeated int64 uids = 2;
+  repeated int64 leaveUids =3;
+}
+message CompanyNormalUidsQuery{
+  repeated int64 cids = 1;
+}
+message CompanyNormalUidsQueryResponse{
+  repeated CompanyNormalUids list = 1;
+}

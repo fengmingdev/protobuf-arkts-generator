@@ -1,0 +1,13 @@
+syntax = "proto3";
+
+package ecase;
+
+enum Status {
+  UNKNOWN = 0;
+  OK = 1;
+}
+
+message HasEnum {
+  Status s = 1;
+  repeated Status rs = 2;
+}

@@ -1,0 +1,154 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbIds";
+// option objc_class_prefix = "V2_";
+
+
+enum Fids{
+  Fids_None                                 = 0x0000;
+  //system queries
+  Fids_SysPingQuery                         = 0x0001; // ping  [SysPingQuery](sys.proto.md#SysPingQuery)
+  Fids_SysEchoQuery                         = 0x0002; // echo
+  Fids_SysTimeQuery                         = 0x0003; // get time
+  Fids_SysHeartBeatQuery                    = 0x0004; // heartbeat
+  Fids_SysProxyToQuery                      = 0x0008; //
+  Fids_UserLoginQuery                       = 0x0011; // login to
+  Fids_UserWSQrCodeLoginQuery               = 0x0012;
+  Fids_UserKickOutDesktopQuery              = 0x0013; // kick desktop
+
+  Fids_AnonymousPreloginQuery               = 0x0018; // anonymouse
+  Fids_AnonymousLoginQuery                  = 0x0019; // anonymouse login
+  Fids_UserOnlineInfoQuery                  = 0x0020; // online info
+  Fids_MsgMessageToQuery                    = 0x0021; // send msg
+  Fids_MsgMessageListQuery                  = 0x0022; // get offline msg
+  Fids_MsgMessageReceivedQuery              = 0x0023; // msg received report
+  Fids_MakeMsgSenderSignQuery               = 0x0024; // sign for send msg to other realm
+  Fids_MsgReadTableListQuery  = 0x0025;
+  
+  Fids_MsgGroupMsgCountQuery                = 0x0026;
+  Fids_MsgGroupMsgListQuery                = 0x0027;
+
+  Fids_MsgRecallMessageQuery                = 0x0028;
+  Fids_MsgBilateralQuery                    = 0x0029;
+  Fids_MsgDRMsgKeysUpdateQuery              = 0x002b;
+  Fids_MsgLongMessageDelQuery = 0x002c;
+  
+  Fids_GroupMsgReadQuery                         = 0x30;
+  Fids_MsgReadQuery                         = 0x31;
+  Fids_MsgReadTmQuery                       = 0x32;
+  Fids_MsgReadTmListQuery                   = 0x33;
+
+
+  Fids_MsgSetAutoReplyQuery                 = 0x36;
+  Fids_MsgGetAutoReplyQuery                 = 0x37;
+
+  Fids_UserApnsSetTokenQuery                = 0x38;
+  Fids_UserApnsSetQuietQuery                = 0x39;
+  Fids_UserApnsInfoAllQuery                 = 0x3a;
+  Fids_UserApnsInfoOneQuery                 = 0x3b;
+
+  Fids_GroupMsgReadBmQuery                       = 0x3e;
+  Fids_GroupMemberHashQuery                   = 0x3f;
+
+  Fids_GroupCreateQuery                     = 0x0041; // create a group
+  Fids_GroupJoinQuery                       = 0x0042; // join a group
+  Fids_FriendApplyQuery                     = 0x0043;
+  Fids_FriendApplyReviewQuery                     = 0x0044;
+  Fids_FriendStatusModifyQuery                     = 0x0045;
+  Fids_HelpNoticeEvent = 0x0047;
+  Fids_BatchOperateUserQuery = 0x0048;
+  Fids_DeptGroupCreateEvent = 0x0049;
+  Fids_UserCheckInEvent = 0x004a;//打卡事件
+  Fids_ProductSuccessPayEvent               = 0x0051;// 支付成功处理
+  Fids_CompanySpaceClearQuery = 0x0052;//云盘清理文件
+  Fids_CompanyUserLogUpQuery = 0x0053;//用户日志上报
+  Fids_UserSignOutQuery = 0x0054;//用户退出登录
+  Fids_OrderCloseQuery = 0x0055;//订单超时关闭
+  Fids_FileDeleteQuery = 0x0056;//文件删除
+  Fids_FileShareSaveQuery = 0x0057;//共享链接文件转存
+  Fids_OrgChangeEvent = 0x0058;//组织变更
+  Fids_CronTask = 0x0059;//定时任务
+  Fids_AbnormalAttend = 0x005a;//异常考勤处理
+  Fids_HolidayImport = 0x005b;//假期导入
+  Fids_DumpFileAnalysis= 0x005c;//dump文件解析
+  Fids_CsLoginQuery= 0x005d;//客服系统socket登录
+  Fids_CsMsgMessageQuery= 0x005e;//客服系统socket消息发送
+  Fids_CsAddressListQuery= 0x005f;//客服拉取通讯列表
+  Fids_CsHeartBeatQuery = 0x0060;//客服系统发送心跳
+  Fids_CsMsgListQuery= 0x0061;//客服系统获取消息列表
+  Fids_CsStatusSetQuery= 0x0062;//客服状态设置
+  Fids_CsUserMsgListQuery= 0x0063;//客服系统用户获取消息列表
+  Fids_ClientVersionUpgradeEvent = 0x0064;//客户端版本升级
+  Fids_CsMsgReadQuery= 0x0065;//客服系统消息已读
+  Fids_HandUserLeaveQuery = 0x0066;//办理离职
+  Fids_PlatformNoticeEvent = 0x0067;//平台公告事件
+  Fids_ApplyCheckForChangeEvent = 0x0068;//审批完成修改其他事件
+  Fids_CompanyCancelEvent= 0x0069;//企业注销
+  Fids_StorageTrans = 0x006A;//存储迁移
+  Fids_CsFinishConveration= 0x006B;//客服结束会话
+  Fids_SaasServerDeploy = 0x006C;//托管服务器部署
+  Fids_TrailUp = 0x006D;//试用套餐从轻度升级到标准
+  Fids_CsMsgRecall = 0x006E;//客服撤回消息
+  Fids_ApplySubmit = 0x006F;//认证提交
+  Fids_ApplyCheck = 0x0070;//认证审核
+  Fids_ExpUp = 0x0071;//体验升级
+  Fids_NoticeUserDelKic = 0x0072;//用户入职
+  Fids_CompanyAuditReject = 0x0073;//复审驳回
+  Fids_CompanyFaceVerify = 0x0074;//金融实人认证
+  Fids_ImportEditUser = 0x0075;//批量修改员工
+  Fids_SaasServerCreate = 0x0076;
+  Fids_MsgBilateralRecallNegotiation = 0x0077;//双向撤回邀请
+  Fids_AddCustomer =0x0078;//添加成客户
+  Fids_CustomerToUser = 0x0079;//客户变成员工
+  Fids_CustomerEvent = 0x007A;//客户事件
+  Fids_RefuseJoinCompany = 0x007B;//拒绝加入企业
+  Fids_CustomApplyCheck = 0x007C;//自定义审批审核
+  Fids_CompanyToCenterBehaviorDataUpQuery =0x007D;//企业行为上报
+  Fids_ProtocolNoticeSaveQuery = 0x007E;//协议变更通知
+  Fids_ImUserAdminUpQuery = 0x007F;//企业管理员变更
+  Fids_CompanySassServerClearQuery = 0x0080;//清理托管服务器
+  Fids_DirtyWordTrigger = 0x0081;//触发敏感词
+  Fids_DirtyWordSync = 0x0082;//同步中心敏感词
+  Fids_MeetingMemberUpPermission = 0x0083;//更新用户会议权限
+  Fids_MeetingMemberUp = 0x0084;//参会成员更新
+  Fids_MeetingStop = 0x0085;//关闭所有会议室
+  Fids_MeetingEvent = 0x0086;//会议事件
+}
+
+enum EqFids{
+  EF_EqNone                             = 0x0000; //
+  EF_EqIiAdminKickoutQuery              = 0x0005; // kicked out, blocked
+  EF_EqUserLoginQuery                   = 0x0011; // multi-device
+  EF_EqUserWSQrCodeAllowLoginQueryEvent = 0x0012; // WS qrcode login event
+  EF_EqUserRedirectionEvent             = 0x0014; // should login to other node
+  EF_EqMsgMessageToEvent                = 0x0021; // msg
+
+}
+
+
+enum ProtoTypes{
+  PT_None = 0;
+  PT_Json = 1;
+  PT_Protobuf = 2;
+}
+
+//msg send query realmflags
+enum RealmFlags{
+  RF_None = 0;
+  RF_Realm = 1; //realm msg
+}
+
+enum Sids{
+  SidNone = 0;
+  SidSystem = 1;
+  SidNotice = 2;
+  SidBroadcast = 0x0f;
+  SidCustomerService = 0xC8;
+  SidGroup = 0x10;
+  SidFriend = 0x20;
+  SidFileTransfer = 0x100;//文件传输助手
+}

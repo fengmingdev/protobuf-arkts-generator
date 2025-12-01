@@ -1,0 +1,40 @@
+
+
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbRealm";
+// option objc_class_prefix = "V2_";
+
+
+message ShardHostConfig{
+    // string rpc = 1;
+    string tcp = 2;
+    string udp = 3;
+    string ws = 4;
+    string http = 5;//
+    string quic = 6;//
+}
+
+message ShardCellConfig{
+    string name = 2;
+    repeated uint64 cells = 3;
+    repeated ShardHostConfig shards = 4; 
+}
+
+message ShardsConfig{
+    int32 ver = 2;
+    ShardCellConfig def = 3; //default
+    repeated ShardCellConfig all = 4;//
+}
+
+//get the shards infomation
+message ShardsInfoQuery{
+
+}
+message ShardsInfoQueryResponse{
+    ShardsConfig config = 3;//
+}

@@ -1,0 +1,157 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbVote";
+
+import "msg.proto";
+
+enum VoteSetValue{
+  VSV_None = 0;
+  VSV_Anonymous = 0x1; //匿名
+  VSV_CreatorVote = 0x2; //参与人是否参与投票
+
+}
+
+//用户投票状态
+enum VoteState{
+  VS_None = 0;
+  VS_Vote = 0x1;//投票
+  VS_CancelVote = 0x2;//取消投票
+}
+
+message VoteOption {
+  int64 gid = 1;//群id
+  int64 vid = 2;//投票id
+  int64 oid = 3;//选项id
+  string option = 4;//选项
+  int64 votes = 5;//票数
+  repeated int64 uids = 6;//参与人id
+}
+
+message Vote{
+  int64 gid =1;//群id
+  int64 vid =2;//投票id
+  int64 ctm = 3;//发起时间
+  string title = 4;//标题
+  int64 userLimit = 5;//最多可选择
+  int64 deadline = 6;//截止时间
+  int64 switches = 7;//开关配置
+  int32 state = 8;//投票状态
+  int64 voteUser = 9;//参与人数
+  repeated VoteOption options = 10;//选项
+  int64 uid = 11;//发起人
+  int64 cmid = 12;
+}
+
+//创建投票
+message VoteCreateQuery{
+  int64 gid = 1;//群id
+  string title = 2;//投票标题
+  repeated string options = 3;//选项
+  int64 userLimit = 4;//最多可选择
+  int64 deadline = 5;//截止时间
+  int64 switches = 6;//开关
+  MsgAddress executor = 7; //操作人
+  int64 cmid = 8;//
+}
+
+message VoteCreateQueryResponse{
+ repeated VoteOption options = 1;
+}
+
+//投票详情请求
+message VoteDetailQuery{
+  int64 gid = 1;
+  int64 vid = 2;
+}
+
+message VoteDetailQueryResponse{
+  Vote data = 1;
+  repeated VoteOption myVote = 2;//我投的选项
+}
+
+//选项用户记录
+message VoteUserLogQuery{
+  int64 gid = 1;
+  int64 vid = 2;
+  int64 oid = 3;
+}
+
+message VoteUserLogQueryResponse{
+  repeated int64 users = 1;
+}
+
+//获取群投票列表
+message VoteGroupQuery{
+  int64 gid = 1;//群id
+  int64 skip = 2;//上次请求的最小vid
+  int64 limit = 3;//
+}
+
+message VoteGroupQueryResponse{
+  repeated Vote data = 1;
+}
+
+message UserVoteQuery{
+  int64 gid = 1;//群id
+  int64 vid = 2;//投票id
+  repeated int64 oid = 3;//选项id
+  MsgAddress executor = 4; //操作人
+}
+
+message UserVoteQueryResponse{
+
+}
+
+//创建投票事件
+message VoteCreateEvent{
+  int64 gid = 1;//群id
+  int64 vid = 2;//投票id
+  MsgAddress executor = 3;//操作人
+  int64 cmid = 4;
+  int64 deadline = 5;//结束时间
+  string realm = 6;//所在域
+}
+//用户投票事件
+message UserVoteEvent{
+  int64 gid = 1;//群id
+  int64 vid = 2;//投票id
+  repeated int64 oid = 3;//选项id
+  MsgAddress executor = 4;//操作人
+  int64 cmid = 5;
+  string realm = 6;//所在域
+  Vote detail = 7;//投票详情
+}
+
+message VoteFinishEvent{
+  int64 gid = 1;//群id
+  int64 vid = 2;//投票id
+  string msg = 3;//提示消息
+  MsgAddress executor = 4;//操作人
+  int64 cmid = 5;
+  string realm = 6;//所在域
+  string title = 7;//投票标题
+}
+message VoteFinishQuery{
+  int64 gid = 1;
+  int64 vid = 2;
+  MsgAddress executor = 3; //操作人
+}
+message VoteFinishQueryResponse{
+
+}
+
+message VoteRemindQuery{
+  int64 gid = 1;
+  int64 vid = 2;
+  MsgAddress executor = 3; //操作人
+  int64 cmid = 4;
+  string msg = 5;//提示消息
+  string realm = 6;//域
+}
+message VoteRemindQueryResponse{
+
+}

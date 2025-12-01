@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbWorkflowApply";
+
+import "attendance.proto";
+import "workflow.proto";
+
+message ApplyFlowAddQuery{
+  string name = 1;//审批流程名称
+  ApplyType type = 2;//流程类型
+  repeated ApplyFlowNode nodes = 3;//审批流程相关节点信息
+  repeated int64 uids = 5;//适用用户范围
+  repeated WorkflowWebComponentForm forms =6;//表单
+}
+
+message ApplyFlowAddQueryResponse{
+}
+
+message ApplyFlowUpdateQuery{
+  int64 id = 1 [jstype=JS_STRING];//id
+  string name = 2;//审批流程名称
+  ApplyType type = 3;//流程类型
+  repeated int64 uids = 5;//适用用户范围
+  repeated ApplyFlowNode nodes = 6;//审批流程相关节点信息
+  repeated WorkflowWebComponentForm forms =7;//表单
+}
+
+message ApplyFlowUpdateQueryResponse{
+}

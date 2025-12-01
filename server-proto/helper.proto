@@ -1,0 +1,379 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbHelper";
+
+import "attendance.proto";
+import "msg.proto";
+
+enum HelpNoticeId{
+  HNC_None = 0;
+  HNC_Feedback = 0x10;//问题反馈 FeedbackNotice
+  HNC_Msg = 0x20;//消息提醒 暂未使用
+  HNC_AttendRemindCheck = 0x30;//提醒打卡 AttendRemindCheckNotice
+  HNC_AttendCheck = 0x31;//打卡成功 暂未使用
+  HNC_AttendCheckLost = 0x32;//缺卡 暂未使用
+  HNC_AttendUnNormal = 0x33;//考勤异常 AttendUnNormalNotice
+  HNC_AppealReceive = 0x40;//收到申诉 暂未使用
+  HNC_AppealCheck = 0x41;//申诉审核 暂未使用
+//  HNC_AppealRefuse = 0x42;//申诉拒绝
+  HNC_CloudFile = 0x50;//云盘通知 CloudFileNotice
+  HNC_LogShare = 0x51;//日志分享 Log
+  HNC_LogComment = 0x52;//日志评论 LogComment
+  HNC_SeatExcess = 0x53;//席位超额
+  HNC_Org = 0x60;//组织通知 OrgNotice
+  HNC_CompanyPostPush = 0x70;//公司公告发布通知 Notice
+  HNC_CompanyPostRes = 0x71;//公司公告结果通知 Notice
+  HNC_CompanyPostUp = 0x72;//公司公告更新通知 Notice
+  HNC_PlatformWarn = 0x80;//中心警告 PlatformWarnEvent
+  HNC_CloudClear = 0x81;//云盘清理通知 CloudClear
+  HNC_PlatformSiteMsg = 0X82;//平台发送站内信 SiteMessage
+  HNC_AttendRuleChange = 0X83;//考勤规则变更 AttendRuleChangeNotice
+  HNC_AttendLeader = 0X84;//考勤负责人通知 AttendLeaderNotice
+  HNC_PlatformOutSideGroup = 0x85;//平台处理外部群
+  HNC_CloudAutoClear = 0x86;//云盘自动清理id 暂未使用
+  HNC_ApplyCheck = 0x87;//审批处理通知 ApplyCheckEvent
+  HNC_ApplyRec = 0x88;//接收审批通知 RecApplyEvent
+  HNC_ShiftHandRemind = 0x89;//手动排班提醒 ShiftHandRemindNotice
+  HNC_SpecialDayRemind = 0x8A;//特殊日期提醒（）暂未使用
+  HNC_ShiftHandMemberChange = 0x8B;//排班制人员变更 ShiftHandMemberChangeNotice
+  HNC_HolidayUserLeftChange = 0x8C;//修改用户假期余额 HolidayUserLeftChangeNotice
+  HNC_CompanyFuncChange = 0x8D;//功能权限变更 CompanyFuncChangeNotice
+  HNC_AttendDailyLog = 0x8E;//考勤日志 AttendDailyLog
+  HNC_ApplyCopy = 0x8F;//审批抄送通知 ApplyCopyEvent
+  HNC_CloudSpaceChange = 0x90;//云盘空间变化 CloudSpaceChangeNotice
+  HNC_AdminDeleteLogTemplate = 0x91;//企业主管理员删除日志模板 AdminDeleteLogTemplateNotice
+  HNC_OfficialNotice = 0x92;//官方通知 OfficialNoticeEvent
+  HNC_AttendLogChange = 0x93;//考勤记录修改 AttendLogChangeNotice
+  HNC_ShareFileDeliver = 0x94;//共享文件移交通知 ShareFileDeliverNotice
+  HNC_CheckUnNormalLeader = 0x95;//打卡异常通知考勤负责人 ，默认模板
+  HNC_HrRemind = 0x96;//人事提醒，默认模板
+  HNC_AttendRuleScheduling = 0x97;//手动排班进行排班时通知AttendRuleChangeNotice
+  HNC_CloudAutoClearRemind = 0x98;//云盘清理提醒
+  HNC_Customer =0x99;//客戶小助手  CustomerHelper
+}
+message AttendRuleChangeNotice{
+  AttendanceGroup ag = 1;//考勤组
+  repeated int64 mustCheckDays = 2;//必须打卡日期
+  repeated int64 ignoreCheckDays = 3;//无需打卡日期
+}
+message AttendLeaderNotice{
+  AttendanceGroup ag = 1;//考勤组
+}
+message HelpNoticeEvent{
+  HelpNoticeId nid = 1;//通知编号
+  bytes data = 2;//内容
+  repeated int64 uids = 3 [jstype=JS_STRING];//目标用户id
+  int64 from = 4;//from
+  int64 gid = 5;//if to send group
+  repeated int32 flags = 6;//if need
+
+  HelperCardTemplate template= 7;//模板
+  string params = 8;//参数 json
+  string subCname = 9;//子公司名称
+  int64 subCid= 10;//子公司ID
+
+}
+//反馈通知
+message FeedbackNotice{
+  int64 ftm = 1;//反馈时间
+  string reply = 2;//回复
+}
+//消息提醒
+message MsgNotice{
+  int64 uid = 1;//对方用户id
+  int64 msgId= 2;//消息id
+  int64 ctm = 3;//提醒时间
+  bytes mc = 4;//内容
+  int64 mt = 5; //类型
+  MsgAddress addTo = 6; //
+}
+//提醒打卡
+message AttendRemindCheckNotice{
+  int32 minute = 1;//剩余分钟
+  CheckInRecordFlag flag = 2;//上班or下班
+}
+//已打卡通知
+message AttendCheckNotice{
+  CheckInRecordFlag flag = 1;//上班or下班
+  int64 checkTime = 2;//打卡时间
+  string addr = 3;//打卡地点
+}
+//缺卡通知
+message AttendCheckLostNotice{
+  int64 attendTime = 1;//考勤时间
+}
+//异常考勤通知
+message AttendUnNormalNotice{
+  int64 lost = 1;//缺卡次数
+  int64 early = 2;//早退次数
+  int64 later = 3;//迟到次数
+  int64 absenteeism = 4;//旷工次数
+  CheckInRecord lastErrorRecord = 5;//最后的异常记录
+  bool isMonday = 6;//是否为周一
+  int64 out = 7;//外勤次数
+  bool isMonthStart = 8;//是否为每月一号推送的
+  int64 dataTime = 9;//数据的开始时间，用start
+}
+//收到申诉通知
+//message AppealReceiveNotice{
+//  int64 uid=  1;//对方uid
+//  string realn = 2;//对方姓名
+//  int64 aid = 3;//申诉记录id
+//  int64 checkTime = 4;//补卡时间
+//  string depts = 5;//所在部门
+//}
+//message AppealCheckNoticeContent{
+//  int64 aid = 1;//申诉记录id
+//  string msg = 2;//提示信息
+//  int64 appealTime = 3;//申诉时间
+//  string schedul = 4;//班次
+//  int64 checker = 5;//审核人id
+//  string checkerName = 6;//审核人姓名
+//  string opinion = 7;//审批意见
+//  ApplyRecordState state = 8;//申诉状态
+//  int64 rid = 9;//打卡记录id if exist
+//  CheckInRecordFlag flag = 10;
+//  int64 checkTime = 11;//
+//  int64 uid = 12;//申请人uid
+//}
+//申诉审核通知
+//message AppealCheckNotice{
+//  repeated AppealCheckNoticeContent data = 1;
+//}
+
+enum FileAction{
+  FAA_None = 0;
+  FA_Auth = 1;//权限变更
+  FA_New = 2;//新增文件
+}
+//云盘文件通知
+message CloudFileNotice{
+  int64 fid = 1;//文件或文件夹id
+  string fname = 2;//文件夹名字
+  int64 uid = 3;//对方uid
+  string realn = 4;//对方名字
+  FileAction action = 5;//操作
+  string realm = 6;//域
+  string fileLink = 7;//文件链接
+}
+enum OrgAction{
+  OA_None = 0;
+  OA_Remove= 1;//移除
+  OA_Add = 2;//添加
+}
+//组织通知
+message OrgNotice{
+  int64 cid = 1;//企业id
+  string cname = 2;//企业名称
+  OrgAction action = 3;//操作
+}
+//公司公告通知
+message CompanyPostPushNotice{
+  int64 pid = 1;//公告id
+  string title = 2;//公告标题
+}
+message CompanyPostResNotice{
+  int64 pid = 1;//公告id
+  string title = 2;//公告标题
+  int64 read = 3;//已读人数
+  int64 unread = 4;//未读人数
+}
+//云盘清理小助手
+message CloudClear{
+  string title = 1;
+  string content = 2;
+}
+message AttendNoticeQueryResponse{
+  AttendUnNormalNotice data = 1;
+  repeated DateRecord list = 2;//打卡记录
+}
+
+//手动排班提醒内容
+message ShiftHandRemindNotice{
+  int64 gid = 1;//考勤组id
+  string gname = 2;//考勤组名字
+}
+//特殊日期提醒
+message SpecialDayRemindNotice{
+  repeated int64 mustCheckDays = 1;//必须打卡日期
+  repeated int64 ignoreCheckDays = 2;//无需打卡日期
+}
+//排班人员变更通知
+message ShiftHandMemberChangeNotice{
+  int64 gid = 1;//考勤组id
+  string gname = 2;//考勤组名字
+}
+
+message HolidayUserLeftChangeNotice{
+  string operName = 1;//操作人
+  float value =2;//数值
+  HolidayMinUnit unit = 3;//单位
+  string htype = 4;//假期类型
+  string reason = 5;//原因
+  float left = 6;//当前余额
+}
+//功能权限变更小助手
+message CompanyFuncChangeNotice{
+  string content = 1;
+}
+//云盘分配空间变化
+message CloudSpaceChangeNotice{
+  int64 size = 1;//大小，单位字节
+  MsgAddress executor = 2;//操作人
+}
+//管理员删除日志模板通知
+message AdminDeleteLogTemplateNotice{
+  string name = 1;//模板标题
+  int64 ctm = 2;//删除时间
+}
+//吱吱官方通知事件
+message OfficialNoticeEvent{
+  int64 ctm = 1;//通知时间
+  string notice = 2;//通知内容
+}
+
+message AttendLogChangeNotice{
+  int64 uid = 1;//操作人UID
+  string whoChange = 2;//操作人名字
+  int64 date = 3;//日期
+  CheckInRecordFlag flag  = 4;//上下班
+  int64 action = 5;// 撤回or修改
+  string remark = 6; //备注
+  CheckInStatus checkStatus = 7;
+  bool out = 8;//
+}
+
+//文字组件
+message ComponentText{
+  string text = 1;//文本
+  string size = 2;//大小
+  string color = 3;//颜色
+  string darkColor = 4;//暗黑模式颜色
+  int64 sizeNumber = 5;//数字的文本大小
+}
+
+enum BtnClickType{
+  BCT_None = 0;
+  BCT_Jump = 1;//跳转
+  BCT_CallBack = 2;//回调接口
+}
+enum AlignType{
+  AT_None = 0;
+  AT_Center = 1;//居中
+  AT_Left = 2;//左对齐
+  AT_Right = 3;//右对齐
+}
+message BtnClick{
+  BtnClickType ct = 1;//点击方式
+  string androidUrl = 2;//安卓页面
+  string iosUrl = 3;//ios页面
+  string pcUrl = 4;//pc页面
+  string webUrl = 5;//网页链接
+  string callBackValue =6;//请求回调接口的参数，json格式
+}
+message ComponentBtn{
+  string btnType = 1;//类型
+  string btnSize = 2;//大小
+  bool   btnDisable = 3;//是否禁用
+  string btnTxt  = 4;//文字
+  BtnClick click = 5;//点击操作
+}
+//组件-戳
+message ComponentStamp{
+  string icon = 1;//图标
+  string size = 2;//大小
+}
+//用户信息组件
+message ComponentUser{
+  MsgAddress info = 1;
+  string background = 2;//背景图
+}
+//分割线组件
+message ComponentDivider{
+  string color = 1;//颜色
+  bool dashed = 2;//是否虚线
+  string size = 3;//大小，粗细
+  string darkColor = 4;//暗黑模式颜色
+  int64 sizeNumber = 5;//粗细数字表示
+}
+//header插槽
+message SlotHeader{
+  string icon = 1;//图标
+  ComponentText title = 2;//标题
+  repeated ComponentBtn actionBtn = 3;//右上角操作按钮
+  ComponentText subTitle= 4;//子标题
+  ComponentDivider divider = 5;//分割线
+  string noticeTime = 6;//通知时间
+
+}
+//body插槽
+message SlotBody{
+  ComponentUser user = 1;//用户
+  repeated ComponentText row = 2;//每行内容
+  ComponentStamp stamp = 3;//戳
+  AlignType align = 4;//对齐方式（控制1,2）
+  ComponentDivider divider = 5;//分割线
+}
+//底部详情
+message SlotDetail{
+  string icon = 1;//左边图标
+  string backgroundColor = 2;//背景颜色
+  repeated ComponentText row = 3;//文本集合
+  string androidUrl = 4;//安卓页面
+  string iosUrl = 5;//ios页面
+  string pcUrl = 6;//pc页面
+  string webUrl = 7;//网页链接
+}
+message SlotBottom{
+  repeated ComponentBtn btn = 1;//按钮列表
+  repeated ComponentText row = 2;//文本内容列表
+}
+//审批类型模板
+message CardTemplateApply{
+  SlotHeader header = 1;//头部
+  SlotBody body = 2;//body
+  SlotDetail detail = 3;//详情部分
+  SlotBottom bottom = 4;//底部
+}
+//默认类型模板
+message CardTemplateDefault{
+  SlotHeader header = 1;//头部
+  SlotBody body = 2;//body
+  SlotBottom bottom = 3;//底部
+  SlotCompanyInfo companyInfo = 4;//公司信息
+}
+
+enum HelperCardTemplate{
+  HCT_None = 0;
+  HCT_Default = 1;//通用默认模板
+  HCT_Apply = 2;//审批类模板
+}
+
+message ShareFileDeliverNotice{
+  MsgAddress user=1;//离职人员
+}
+
+message SeatExcessNotice{
+  string content = 1;
+}
+
+//企业信息插槽
+message SlotCompanyInfo{
+  int64 subCid = 1;
+  ComponentText subCname = 2;
+  string icon = 3;//左边图标
+}
+message CustomerHelper{
+  int64 op = 1;//1-分配 2-刪除 3-到期提醒 4-拒绝
+  int64 uid = 2;//客戶id
+  string uname = 3;//客户名称
+  string admin = 4;//管理员名字
+  int64 muid = 5;//新的客户经理id
+  int64 oldMuid = 6;//旧的客户经理id
+  string subCname = 7;//企业名称
+  int64 deadline = 8;//到期时间
+}

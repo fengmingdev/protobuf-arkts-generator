@@ -1,0 +1,16 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbBatchSend";
+
+import "msg.proto";
+message BatchSendMsgQuery{
+  repeated int64 uids = 1;//群发人员
+  MsgMessage msg = 2;//群发的消息
+}
+message BatchSendMsgQueryResponse{
+  repeated MsgToSmids smids = 1;
+}

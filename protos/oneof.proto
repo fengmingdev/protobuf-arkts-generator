@@ -1,0 +1,10 @@
+syntax = "proto3";
+
+package oftest;
+
+message Choice {
+  oneof payload {
+    int32 x = 1;
+    string y = 2;
+  }
+}

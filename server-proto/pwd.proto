@@ -1,0 +1,78 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbPwd";
+
+
+enum UserPasswordSwitches{
+  UPS_None = 0;
+  UPS_Lock = 0x1;//锁屏密码
+}
+
+message SrpInfo {
+  string i = 1; //id
+  bytes  s = 2; //s
+  bytes  v = 3; //v
+}
+enum PasswordTypes{
+  PWT_None = 0; //simple
+  PWT_Srp  = 1;//srp
+}
+message PasswordInfo{
+  PasswordTypes t    = 1;
+  SrpInfo       srp  = 2; //srp info
+}
+enum SetPassSignSource{
+  SPSS_None= 0;
+  SPSS_Phone = 1;//验证码
+  SPSS_Pass = 2;//密码
+}
+message UserPasswordSetQuery{
+  bytes                    sign   = 1;
+  UserPasswordSwitches switch = 2;//密码开关
+  bool                     on     = 3;
+  SrpInfo                  srp    = 4;
+  int64 ltm = 5;//锁屏时间 switch为UPS_LOCK需要
+  SetPassSignSource signSource = 6;//签名来源
+
+}
+message UserPasswordSetQueryResponse{
+
+}
+
+message UserSrpStep1Query{
+  UserPasswordSwitches switch = 3;// switch of UserPasswordSwitches is available, do srp1
+  bytes cA = 4; //client A
+}
+
+message UserSrpStep1QueryResponse{
+  UserPasswordSwitches switch = 1; //if needs
+  string                   k      = 2; //tag
+  string                   ci     = 3; //client id
+  bytes                    sB     = 4;  //server B
+  bytes                    cs     = 5;  //client s set before
+}
+message UserSrp2 {
+  string k = 1;//tag
+  bytes cK = 2;
+}
+message UserSrpStep2Query{
+  UserPasswordSwitches switch   = 1;//密码开关
+  UserSrp2   srp2     = 2;
+  bool signFlag = 3;//是否需要返回sign
+}
+message UserSrpStep2QueryResponse{
+  bool verify = 1;
+  bytes sign = 2;
+}
+
+message UserPasswordQuery{
+}
+message UserPasswordQueryResponse{
+  int64 switches = 1;//user_priv switches
+  int64 ltm = 2;//lock_time if exits
+  bool lock = 3;//是否设置过
+}

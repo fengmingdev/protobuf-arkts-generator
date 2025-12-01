@@ -1,0 +1,153 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbEvt";
+// option objc_class_prefix = "V2_";
+
+import "msg.proto";
+import "types.proto";
+
+
+enum EventIDs{
+  EI_None = 0;
+
+  EI_UserOnlineInfoQuery = 0x20;
+
+  EI_GroupMsgReadQuery = 0x30;
+  EI_MsgReadQuery = 0x31;
+  EI_MsgReadTmQuery = 0x32;
+  EI_MsgReadTmListQuery = 0x33;
+  EI_MsgMessageListQuery = 0x34;
+  EI_MsgGroupMsgCountQuery= 0x35;
+
+  EI_MsgRecallMessageQuery = 0x36;
+  EI_MsgBilateralQuery   = 0x37;
+  EI_UserApnsSetTokenQuery = 0x38;
+  EI_UserApnsSetQuietQuery = 0x39;
+  EI_UserApnsInfoAllQuery = 0x3a;
+  EI_UserApnsInfoOneQuery = 0x3b;
+  EI_MsgDRMsgKeysGetQuery = 0x3c;
+  EI_MsgDRMsgKeysBatchGetQuery = 0x3d;
+
+
+  EI_GroupMsgReadBmQuery = 0x3e;
+  EI_GroupMemberHashQuery = 0x3f;
+
+  EI_MsgGroupMsgListQuery= 0x40;
+
+  EI_GroupJoinQuery = 0x41;
+  EI_GroupInfoListQuery = 0x42;
+  EI_GroupInfoModifyQuery = 0x43;
+  EI_GroupMemberInfoQuery = 0x44;
+  EI_GroupAdminAddQuery = 0x45;
+  EI_GroupAdminRemoveQuery = 0x46;
+  EI_GroupCreateQuery = 0x47;
+  EI_VoteCreateQuery = 0x48;
+  EI_UserVoteQuery = 0x49;
+
+  EI_FriendApplyQuery = 0x50;
+  EI_VoteFinishQuery = 0x51;
+  EI_VoteRemindQuery = 0x52;
+  EI_HelperNoticeEvent = 0x53;
+  EI_GroupApplyReviewQuery = 0x54;
+  EI_GroupMemberLeaveQuery = 0x55;
+  EI_GroupRootTransQuery = 0x56;
+  EI_GroupSilentUserQuery = 0x57;
+  EI_GroupDismissQuery = 0x58;
+  EI_MsgBatchGetAutoReplyQuery = 0x59;
+
+  EI_IMsgToQuery = 0x60;
+  EI_UserReInChangeRealmQuery = 0x61;
+  EI_MsgBilateralRecallNegotiationQuery   = 0x62;
+
+  EI_End = 0x200;
+}
+enum EventValueTypes{
+  EVT_None = 0;
+  EVT_Json = 1;
+  EVT_Protobuf = 2;
+}
+message GeneralEventUser{
+  int64 uid = 4 [jstype=JS_STRING];//
+  string realm = 5;
+  string name = 6;
+  OSys os = 7;
+}
+
+message GeneralEventInfo{
+  EventIDs eid = 1;
+  EventValueTypes vt = 2; //response data type json/protobuf
+  int64 flags = 3 [jstype=JS_STRING];
+  int64 uid = 4 [jstype=JS_STRING];//
+  string realm = 5;
+  string name = 6;
+  OSys os = 7;
+}
+
+message GeneralEventQuery{
+  GeneralEventInfo header = 1;
+  bytes body = 4;
+}
+message GeneralEventQueryResponse{
+  int32 code = 2;//response code
+  bytes resp = 3;
+  string err = 7;//
+}
+
+enum MessageEventQueryFlags{
+  MEQF_None = 0x00;
+  MEQF_Root = 0x01; //group root
+  MEQF_System = 0x02; //system created msg
+  MEQF_ToFid = 0x04; //msg send to self/ from id
+  MEQF_StoreMini = 0x08; //store msg to mini group storage
+}
+
+message MessageEventQuery{
+  MsgAddress fid = 1 ; //from id
+  int64 sid = 2 [jstype=JS_STRING];
+  int32 flags = 3;//see MessageEventQueryFlags
+  int32 eid = 4;//if this is an event
+  OSys os = 5;//
+  MsgMessageToQuery msg = 8;//
+  int64 gid = 9 [jstype=JS_STRING]; //to group id
+  // string addr = 10;//
+  repeated int64 tids = 11 [jstype=JS_STRING]; //to uids
+  // repeated bytes addrs = 12; //to addrs
+  repeated int64 exceptUids = 12;//排除的uids
+}
+
+enum MessageEventQueryResponseFlags{
+  MEQRF_None = 0x00;
+}
+
+message MessageEventQueryResponse{
+  int32 code = 1;//response header status if needed
+  int64 n = 2 [jstype=JS_STRING];
+  int32 flags = 3;//see MessageEventQueryResponseFlags
+  repeated int64 tids = 6 [jstype=JS_STRING]; //to uids, just tids in this node
+  MsgMessageToQueryResponse resp = 7;
+  // UserInfo user = 8;
+}
+// The greeting service definition.
+service SessionEvents {
+  // Sends a greeting
+  rpc GeneralEvent(GeneralEventQuery) returns (GeneralEventQueryResponse) {}
+  rpc MessageEvent (MessageEventQuery) returns (MessageEventQueryResponse) {}
+}
+
+//-------------------------------------------------
+//message GEMsgOfflineQuery{
+//
+//}
+
+message AcrossMsgMessageToQuery{
+  MsgMessageToQuery q = 1;
+  MessageEventQuery eq = 2;
+  repeated int64 tids = 3 [jstype=JS_STRING];
+}
+
+//空事件结构体专用,只需要发送事件id时调用
+message EmptyStandardEvent{}

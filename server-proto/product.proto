@@ -1,0 +1,203 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbProduct";
+
+import "platform.proto";
+
+enum PlatformProductType{
+  PPT_None = 0;
+  PPT_Company = 1;//企业版产品
+  PPT_ValueAdded = 2;//增值服务
+  PPT_Seat = 4;//席位产品
+  PPT_ServerMachine = 8;//按时收费的产品-服务器
+  PPT_CloudSize = 0x10;//按时收费的产品-云盘空间
+  PPT_CustomerSeat = 0x20;//客户席位产品(之前是17？)
+}
+//产品的一些标识
+enum PlatformProductLabel{
+  PPL_None = 0;
+  PPL_Discount = 0x1;//优惠
+  PPL_ViewLimit = 0x2;//可见限制 & > 0
+}
+//企业版产品
+message CompanyProduct{
+  string desc = 1;//描述
+  repeated string image = 2;//图片(首位为主图)
+  string detail = 3;//产品详情
+  int64 seat = 4;//限制人数
+  int64 duration = 5;//时长，试用套餐的时长为3个月
+  int64 customerSeat = 6;//客户席位
+}
+//席位产品
+message SeatProduct{
+  string desc = 1;//描述
+  repeated string image = 2;//图片(首位为主图)
+  string detail = 3;//产品详情
+  int64 seat = 4;//限制人数
+}
+
+message CustomerSeatProduct{
+  string desc = 1;//描述
+  repeated string image = 2;//图片(首位为主图)
+  string detail = 3;//产品详情
+  int64 customerSeat = 4;//限制人数
+}
+
+//增值服务产品
+message ValueAddedProduct{
+  string desc = 1;//描述
+  repeated string image = 2;//图片(首位为主图)
+  string detail = 3;//产品详情
+}
+//服务器产品
+message ServerMachineProduct{
+  string desc = 1;//描述
+  repeated string image = 2;//图片(首位为主图)
+  string detail = 3;//产品详情
+  int64 pid = 4;//关联的产品套餐
+}
+//云盘空间产品
+message CloudSizeProduct{
+  string desc = 1;//描述
+  repeated string image = 2;//图片(首位为主图)
+  string detail = 3;//产品详情
+  uint64 size = 4;//空间大小字节
+}
+enum ProductDurationUnit{
+  PDU_Year = 0;
+  PDU_Month = 1;
+  PDU_Day = 2;
+}
+message ProductDurationSku{
+  ProductDurationUnit unit = 1;
+  int64 num = 2;//多少个单位
+  int64 price = 3;//价格
+  int64 cutPrice = 4;//活动价格
+  string name = 5;//名称
+}
+message Product{
+  PlatformProductType type = 1;//产品类型
+  int64 id = 2;//产品id
+  string name = 3;//名称
+  int64 price = 4;//价格
+  int64 cutPrice = 5;//活动价
+  string description = 6;//产品概要
+  PlatformFuncState state = 7;//上架状态
+  int32 sort = 8;//排序
+  repeated string image = 9;//产品图片
+  int64 intention = 10;//意向人数
+  int64 using = 11;//使用人数
+  int64 ctm = 12;//创建时间
+  string detail = 13;//产品详情
+  int64 seat = 14;//席位数量
+  int64 duration = 15;//时长，试用套餐的时长为3个月
+  bool trail = 16;//试用套餐
+  int64 label = 17;//产品标记
+  int64 pid = 18;//关联的产品
+  uint64 size = 19;//云盘大小
+  int64 customerSeat = 20;//客户席位
+  repeated int64 cids = 21;
+  repeated string cnames = 22;
+  repeated ProductDurationSku sku = 23;//有的规格
+}
+
+message ProductAddQuery{
+  int64 type = 1;//产品类型
+  string name = 2;//名称
+  int64 price = 3;//价格
+  string description = 4;//产品概要
+  PlatformFuncState state = 5;//上架状态
+  int32 sort = 6;//排序
+  repeated string image = 7;//产品图片
+  string detail = 8;//产品详情
+  int64 cutPrice = 9;//折扣价
+  int64 seat = 10;//席位数量
+  bool trail = 11;//是否试用
+  int64 label = 12;//产品标记
+  int64 pid = 13;//关联的套餐id
+  uint64 size = 14;//磁盘空间大小
+  int64 customerSeat = 15;//客户席位
+  repeated int64 cids = 16;//可见企业
+  repeated ProductDurationSku sku = 17;//有的规格
+}
+
+message ProductAddQueryResponse{
+}
+
+message ProductDeleteQuery{
+  repeated int64 id = 1;//产品id
+}
+
+message ProductDeleteQueryResponse{
+}
+
+message ProductUpdateQuery{
+  int64 type = 1;//产品类型
+  int64 id = 2;//产品id
+  string name = 3;//名称
+  int64 price = 4;//价格
+  string description = 5;//产品概要
+  PlatformFuncState state = 6;//上架状态
+  int32 sort = 7;//排序
+  repeated string image = 8;//产品图片
+  string detail = 9;//产品详情
+  int64 seat = 10;//席位
+  bool trail = 11;//试用套餐
+  int64 label = 14;//产品标记
+  int64 pid = 15;//关联的套餐id
+  uint64 size = 16;//磁盘空间大小
+  int64 customerSeat = 17;//客户席位
+  repeated int64 cids = 18;//可见企业
+  repeated ProductDurationSku sku = 19;//有的规格
+}
+
+message ProductUpdateQueryResponse{
+}
+
+message ProductBatchUpdateStateQuery{
+  PlatformFuncState state = 1;//修改状态
+  repeated int64 ids = 2;//产品id
+}
+
+message ProductBatchUpdateStateQueryResponse{}
+
+message ProductListQuery{
+  int64 limit = 1;
+  int64 skip = 2;
+  int64 id = 3;
+  string name = 4;
+  PlatformFuncState state = 5;
+  bool ignoreSm = 6;//忽略已关联的服务器产品的套餐产品
+  int64 pid = 7;//筛选关联套餐产品时候，如果有这个则不忽略
+}
+
+message ProductListQueryResponse{
+  repeated Product data = 1;
+  int64 total = 2;
+}
+
+message GetEffectProductQuery{
+  PlatformProductType type = 1;
+  repeated PlatformProductType types = 2;
+}
+
+message GetEffectProductQueryResponse{
+  repeated Product data = 1;
+  Product lightTrail = 2;//轻度认证
+  Product trail = 3;//完整认证的试用
+}
+
+message ProductType{
+  int64 id = 1;//产品类型id
+  string title = 2;//产品类型名称
+}
+
+message ProductTypeListQuery{}
+
+message ProductTypeListQueryResponse{
+  repeated ProductType data = 1;//产品类型信息
+}

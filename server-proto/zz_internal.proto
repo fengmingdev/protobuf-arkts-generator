@@ -1,0 +1,54 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbInternal";
+
+import "ids.proto";
+import "types.proto";
+
+message FidQueryEvent{
+
+  Fids fid = 2;
+
+  int64 tm = 3 [jstype=JS_STRING];
+  int64 expire = 4; //deadline, if -1 no expire
+
+  QueryAttachment qa = 5;
+
+  uint64 flags = 6;//
+
+  bytes query = 7;
+  bytes response = 8;
+  bytes event = 9;
+  OSys os = 10;
+}
+
+message QueryAttachment{
+  //auth
+  int64 uid = 1 [jstype=JS_STRING];
+  int32 os = 2;
+  string devInf = 3;
+  string version = 4;
+  string imei = 5;
+
+  //no auth
+  int64 timestamp = 8;
+  string language = 9;
+  int32 timezone = 10;
+  string realm = 11;
+
+  //connection info
+  string addr = 15;
+  //    string xid = 16;
+  //    string name = 17;
+
+  repeated int64 nxtm = 18;
+  repeated int64 vip = 19;
+  bytes ud = 20; //custom user data
+  repeated int64 inviter = 21;
+  int64 subCid = 22;
+  string subCname = 23;
+}

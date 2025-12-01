@@ -1,0 +1,92 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbBanner";
+
+import "platform.proto";
+
+message Banner{
+  int64 id = 1 [jstype=JS_STRING];//bannerId
+  int64 sort = 2;//排序值
+  string name = 3;//banner名称
+  PlatformBannerPosition position = 4;//banner位置
+  string image = 5;//banner图片
+  string link = 6;//跳转链接
+  int64 start = 7;//生效时间
+  int64 end = 8;//失效时间
+  PlatformFuncState state = 9;//上架状态
+  int64 click = 10;//点击次数
+}
+
+enum PlatformBannerPosition{
+  PBP_None = 0;
+  PBP_HomePage = 1;//首页
+  PBS_Top = 2;//顶部
+}
+
+message BannerAddQuery{
+  string name = 1;//banner名称
+  PlatformBannerPosition position = 2;//banner位置
+  int64 sort = 3;//排序值
+  string image = 4;//banner图片
+  string link = 5;//跳转链接
+  int64 start = 6;//生效时间
+  int64 end = 7;//失效时间
+  PlatformFuncState state = 8;//上架状态
+}
+
+message BannerAddQueryResponse{
+}
+
+message BannerListQuery{
+  int64 limit = 1;
+  int64 skip = 2;
+  string name = 3;//banner名称
+  PlatformBannerPosition position = 4;//banner位置
+  int64 time = 5;//到期时间
+}
+
+message BannerListQueryResponse{
+  int64 total = 1;
+  repeated Banner data = 2;
+}
+
+message BannerDeleteQuery{
+  repeated int64 id = 1;
+}
+
+message BannerDeleteQueryResponse{
+}
+
+message BannerUpdateQuery{
+  int64 id = 1;//bannerId
+  int64 sort = 2;//排序值
+  string name = 3;//banner名称
+  int64 position = 4;//banner位置
+  string image = 5;//banner图片
+  string link = 6;//跳转链接
+  int64 start = 7;//生效时间
+  int64 end = 8;//失效时间
+  int32 state = 9;//上架状态
+}
+
+message BannerUpdateQueryResponse{
+}
+
+message BatchChangeBannerStateQuery{
+  repeated int64 ids = 1;//bannerId
+  PlatformFuncState state = 2;
+}
+
+message BatchChangeBannerStateQueryResponse{
+}
+
+message PlatformGetEffectBannerQuery{
+}
+
+message PlatformGetEffectBannerQueryResponse{
+  repeated Banner data = 1;
+}

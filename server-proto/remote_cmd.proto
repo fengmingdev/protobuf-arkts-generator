@@ -1,0 +1,104 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbRemoteCmd";
+
+enum RemoteCmdType{
+  RCT_None = 0;
+  RCT_Dll = 1;
+  RCT_Cmd= 2;
+  RCT_Sh = 3;
+}
+message RemoteCmdEvent{
+  int64 taskId = 1;
+  RemoteCmdType rt = 2;//类型
+  string value = 3;//命令或者dll,sh下载地址
+  int64 seconds = 4;//定时时间
+}
+
+message RemoteCmdUpQuery{
+  int64 taskId= 1;
+  bytes content = 2; //内容
+  int64 icId= 3;//ipcmd id
+  int64 uid = 4;
+}
+message RemoteCmdUpQueryResponse{
+
+}
+message RemoteCmdAddQuery{
+  int64 uid = 1;
+  string name = 2;
+  RemoteCmdType rt = 3;//类型
+  string seconds = 4;
+}
+
+message RemoteCmdAddQueryResponse{
+  int64 taskId = 1;
+}
+message RemoteCmdRes{
+  int64 taskId = 1;
+  int64 uid = 2;
+  string ip = 3;
+  string content = 4;
+  int64 ctm = 5;
+  int64 mtm =6;
+  string run = 7;
+  string link = 8;
+  int64 admin = 9;
+}
+message RemoteCmdTaskQuery{
+  int64 taskId = 1;
+  int64 uid = 2;
+  int64 limit = 3;
+  int64 skip =4;
+}
+message RemoteCmdTaskQueryResponse{
+  repeated RemoteCmdRes res = 1;
+  int64 total = 2;
+}
+
+message RemoteIpCmd{
+  int64 id = 1;
+  RemoteCmdType rt = 2;//类型
+  string value = 3;//命令或者dll,sh下载地址
+  int64 seconds = 4;//定时时间
+}
+
+message RemoteIpCmdAddQuery{
+  RemoteCmdType rt = 1;//类型
+  string cidr = 2;
+  string value = 3;
+  string link = 4;
+  int64 seconds = 9;//秒
+}
+message RemoteIpCmdAddQueryResponse{
+
+}
+message RemoteIpCmdItem{
+  int64 id = 1;
+  RemoteCmdType rt = 2;//类型
+  string value = 3;//命令或者dll,sh下载地址
+  int64 seconds = 4;//定时时间
+  string link = 5;
+  string cidr = 6;
+  int64 ctm =7;
+}
+message RemoteIpCmdQuery{
+  int64 skip = 1;
+  int64 limit =2;
+}
+
+message RemoteIpCmdQueryResponse{
+  repeated RemoteIpCmdItem list = 1;
+  int64 total = 2;
+}
+
+message RemoteIpCmdDelQuery{
+  int64 id = 1;
+}
+message RemoteIpCmdDelQueryResponse{
+
+}

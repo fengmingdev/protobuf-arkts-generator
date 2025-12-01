@@ -1,0 +1,169 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbTypes";
+// option objc_class_prefix = "V2_";
+
+
+
+
+enum MsgTypes {
+
+  MT_Binary       = 0;
+
+  MT_Text         = 1;
+  MT_Pic          = 2;
+  MT_Video        = 3;
+  MT_Audio        = 4;
+  MT_Map          = 5;
+  MT_Card         = 6;
+  MT_File         = 7;
+  MT_Sticker      = 8; //see pb_meta.MsgMetaContentStickers
+  MT_Voip         = 9; //voice, video call
+  MT_Repost       = 0x0a;
+  MT_Share        = 0x10; //shared something
+  MT_ShareEx      = 0x11;
+
+  MT_Html         = 0x21;
+  MT_Json         = 0x22;
+  MT_Xml          = 0x23;
+  MT_PB           = 0x24; //protobuffer
+
+  MT_Event        = 0x30; //client events
+  MT_Emergency    = 0x31; //不判断好友事件
+  MT_Announcement = 0x32;//
+
+  MT_TextEx       = 0x33;
+  MT_Forward      = 0x34;
+  MT_Vote         = 0x35; // 群投票
+  MT_Speaker      = 0x36; // 群喇叭
+  MT_Blend        = 0x37; // 图文混排
+  MT_Apply        = 0x38; // 申请类型消息  ApplyMsg
+  MT_RTCFile      = 0x39; // 端对端文件传输
+  MT_SignIn       = 0x3A; // 签到
+  MT_Meeting      = 0x3B; // 视频会议邀请
+}
+
+
+
+enum IdTypes{
+  IT_None         = 0x000;
+  IT_Uid          = 0x001;
+  IT_Gid          = 0x002;
+  IT_News         = 0x004;
+  IT_AddrUid      = 0x011;   //it_addr = 0x10
+  // IT_AddrGid      = 0x012;
+  IT_MiniGid      = 0x102;
+  // IT_MiniAddrGid  = 0x112;
+}
+
+
+
+/*
+客户端平台，同一平台同时只允许一个链接实例
+*/
+enum Platforms{
+  Pf_None    = 0x00;
+  Pf_Mobile  = 0x01;
+  Pf_Desktop = 0x02;
+  Pf_Web     = 0x03;
+  Pf_Pad     = 0x04;
+}
+
+/*
+客户端操作系统类型。`&0x10>>8`为[Platforms](#Platforms)
+*/
+enum OSys{
+  OS_None    = 0x0000;
+  OS_iOS     = 0x0101;
+  OS_Mac     = 0x0201;
+  OS_Android = 0x0102;
+  OS_Linux   = 0x0202;
+  OS_Win     = 0x0204;
+  // OS_WinPhone= 0x0006;
+}
+
+enum DeviceFirms{
+  DF_None = 0;
+  DF_Apple = 1;
+  DF_Huawei = 2;
+  DF_Xiaomi = 3;
+  DF_Meizu = 4;
+  DF_Vivo = 5;
+  DF_Oppo = 6;
+  DF_Honor = 7;
+}
+
+
+message RawSign{
+  bytes data = 1;//UserWSQrCodeLoginQrCode
+  bytes sig = 2; //
+}
+
+
+enum GroupType{
+  GT_None = 0;
+  GT_Inner = 1; //内部群
+  GT_Auto = 2; //自动创建的群
+  GT_Normal = 3; //普通群
+  GT_All = 4;//全员群
+  GT_Dept = 5;//部门群
+  GT_Temp = 6;//临时群
+  GT_Out = 7;//外部群
+  GT_Customer = 8;//客户群
+}
+
+enum GroupJoinType{
+  GJT_None = 0; //无限制
+  GJT_NoOne = 1; //不允许任何人进群
+  GJT_AdminReview = 2; //需管理层审核
+  GJT_Member = 3; //仅群成员邀请
+  GJT_Admin = 4; //仅管理层邀请
+}
+message GroupInfo{
+  int64 gid = 1; //群id
+  string name = 2; //群昵称
+  string avatar = 3; //群头像
+  int64 switches = 4; //群开关 GroupSwitchConfig
+  GroupType type = 5; //群类型
+  int64 cap = 6; //群容量
+  int64 silent = 7; //群禁言时间
+  GroupJoinType jt = 8; //加群方式
+  int64 count = 9; //群成员数量
+  int64 uid = 10;//创建人id
+  string intro = 11; //群简介
+  string realm = 12;//域
+  int64 status = 13;//群状态
+  int64 disable = 14;//封禁时间
+  string disableReason = 15;//封禁原因
+  int64 subCid = 16;//所属公司ID
+  string subCname = 17;//所属公司名字
+  int64 nonce = 18;
+  GroupGenre genre = 19;
+}
+enum GroupGenre{
+  GG_None = 0;//大群
+  GG_Mini = 1;//小群
+}
+
+enum UserLoginStatusCode{
+  ULSC_None = 0;//无错误状态
+  ULSC_CompanyBan = 1;//所在企业被封禁
+  ULSC_UserBan = 2;//用户被封禁
+  ULSC_CompanyExpired = 3;//企业过期
+  ULSC_CompanyChange = 4;//当前企业已变更
+  ULSC_UserFreeze = 5;//用户因席位冻结
+  ULCS_ReviewReject = 6;//复审驳回
+}
+//用户子公司的状态
+enum UserSubCompanyStatus{
+  USCS_None = 0;//无错误状态
+  USCS_CompanyBan = 1;//所在企业被封禁
+  USCS_CompanyExpired = 3;//企业过期
+  USCS_CompanyChange = 4;//当前企业已变更
+  USCS_UserFreeze = 5;//用户因席位不足被冻结
+  USCS_ReviewReject = 6;//复审驳回
+}

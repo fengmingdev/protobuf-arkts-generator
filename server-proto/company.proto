@@ -1,0 +1,1555 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbCompany";
+
+import "attendance.proto";
+import "user.proto";
+import "user_extra.proto";
+import "msg.proto";
+import "types.proto";
+
+enum UserStatus{
+  User_None = 0;//
+  User_Normal = 0x01;//正常
+  User_Leave = 0x02;//离职
+  User_Del = 0x04;//删除
+  User_Cancel = 0x08;//注销
+  User_Trail = 0x10;//试用账户
+}
+
+enum AdminStatus{
+  Admin_None =0;
+  Admin_Normal = 0x01;//正常
+  Admin_Disable =0x02;//禁用
+  Admin_Del = 0x04;//删除
+  Admin_Cancel = 0x08;//注销
+}
+
+
+//部门
+message Dept{
+  int64 id = 1 [jstype=JS_STRING];//部门id
+  string name = 2;//部门名称
+  int64 pid = 3 [jstype=JS_STRING];//上级部门
+  repeated Dept children = 4;//子部门
+  string fullPath = 5;
+  int64 userNumber = 6 [jstype=JS_STRING];//部门成员数量
+  string description = 7;//部门描述
+  repeated User leaders = 8;//部门负责人
+  bool openGroup = 9;//开启部门群
+  int64 mtm = 10 [jstype=JS_STRING];//更新时间
+  int64 ctm = 11 [jstype=JS_STRING];//创建时间
+  repeated User staff = 12;//部门成员id
+  int64 sort = 13;//序号
+  bool childrenJoin = 14;//子成员加入部门群
+  bool manager = 15;//是否可管理
+  repeated User leadersForM = 16;//用于管理
+  repeated User staffForM = 17;//用于管理
+  repeated int64 childDids = 18;
+}
+
+//部门列表请求
+message DeptListQuery{
+  int64 skip = 1 [jstype=JS_STRING];
+  int64 limit = 2 [jstype=JS_STRING];
+  string keyword = 3;
+}
+//部门列表响应
+message DeptListQueryResponse{
+  repeated Dept data =1;
+  int64 total = 2 [jstype=JS_STRING];
+}
+//部门树请求
+message DeptTreeQuery{
+
+}
+//部门树响应
+message DeptTreeQueryResponse{
+  repeated Dept data =1;
+  repeated CompanyDept companys =2;  
+}
+
+//管理后台部门树响应
+message AdminDeptTreeQueryResponse{
+  repeated Dept data =1;  
+}
+
+message CompanyDept {
+  int64 id = 1 [jstype=JS_STRING];//公司id
+  string name = 2;//公司名称
+  repeated Dept data =3;
+  string logo =4;//企业logo
+  int32 employeeCount = 5; //员工人数
+  repeated Dept list = 6;
+}
+
+message Node{
+  int64 id = 1 [jstype=JS_STRING];//节点id
+  int64 pid = 2 [jstype=JS_STRING];//pid
+  string name = 3;//节点名字
+  bool dept = 4;//是否是部门
+  string avatar = 5;//头像
+  repeated Node children = 6;
+  string index = 7;//
+  bool inAttendGroup = 8;//在考勤组内
+  int64 ctm = 9;//创建时间
+  bool hasApplyFlow = 10;//是否有指定流程规则
+  string position = 11;//职位
+  int64 sort = 12;//排序
+}
+
+message DeptWithUserTreeQuery{
+  bool filterAttendGroup = 1;//是否过滤添加了考勤组
+  bool filterAdmin = 2;//是否过滤管理员
+  bool filterEmptyDept = 3;//是否过滤空部门
+  ApplyType applyType = 4;//过滤指定流程规则
+  bool onlyMyAttendGroup = 5;//只显示本公司加入考勤组的人
+}
+message DeptWithUserTreeQueryResponse{
+  repeated Node data =1;
+}
+//添加部门请求
+message AddDeptQuery{
+  string name = 1;//部门名称
+  int64 pid = 2;//上级部门
+  repeated int64 leaders = 3;//负责人uIDS
+  bool openGroup = 4;//是否开启部门群
+  string description = 5;//部门描述
+  bool childrenJoin = 6;//子部门
+}
+//添加部门响应
+message AddDeptQueryResponse{
+  int64 did = 1;
+}
+//更新部门响应
+message UpdateDeptQuery{
+  int64 id =1;//部门id
+  string name = 2;//部门名称
+  int64 pid = 3;//父级部门
+  repeated int64 leaders = 4;//负责人uIDS
+  bool openGroup = 5;//是否开启部门群
+  string description = 6;//部门描述
+  bool childrenJoin = 7;//子部门
+  bool leaderTop = 8;//负责人是否置顶
+}
+message UpdateDeptQueryResponse{
+
+}
+//移除部门请求
+message RemoveDeptQuery{
+  repeated int64 ids = 1;//移除的部门id集合，需要下属没有部门和员工才行
+}
+//移除部门响应
+message RemoveDeptQueryResponse{
+
+}
+
+
+//员工
+message User{
+  int64 uid = 1;//全局UID
+  string name = 2;//员工昵称
+  string realn = 3;//员工姓名
+  string phone = 5;//员工手机号
+  string idcard = 6;//员工身份证号
+  string email = 7;//邮箱
+  string avatar = 8;//头像
+
+  UserGender gender = 9;//员工性别
+  Dept mainDept = 10;//主部门
+  repeated Dept depts = 11;//部门列表
+  string position = 12;//职务
+  UserStatus status = 13;//员工状态
+  int64 birthday = 14;//生日毫秒时间戳
+  int64 disable = 15;//禁用
+  int64 ctm = 16;//创建时间
+  string number = 17;//工号
+  string nativePlace = 18;//籍贯
+  string gradSchool = 19;//毕业学校
+  int64 gradDate = 20;//毕业时间
+  string degree = 21;//学历
+  string major = 22;//专业
+  string remark = 23;//备注
+  bool phoneHide = 24;//(true为开启隐藏 false为显示)
+  string waterCode = 30;//水印编码
+  string disableReason = 31;//封禁原因
+  int64 directLeader = 32;//直属上级
+  int64 sort = 33;//同部门下的排序，小的在前
+  int64 jtm = 34;//入职时间
+  bool  isDefaultAdmin = 35;//是否是主管理员
+  bool freeze = 36;//是否冻结
+  
+  TrialDuration trialDuration = 37;//试用期时长
+  int64 regularDate =38;//转正日期
+  int64 contractStartDate = 39;//合同开始时间
+  int64 contractEndDate = 40;//合同结束时间
+  string emergContactName = 41;//紧急联系人
+  EmergContactRel emergContactRel = 42;///紧急联系人关系
+  string emergContactPhone = 43;//联系方式
+  string directLeaderName = 44;//直属上级名字
+  int64 switch = 45;//用户switch
+  UserManager managerInfo = 46;//高管信息
+}
+
+
+//添加员工请求
+message AddUserQuery{
+  string phone = 1;//员工手机号
+  string realn = 2;//员工姓名
+  UserGender gender = 3;//员工性别
+  int64 mainDept = 4;//主部门
+  repeated int64 depts = 5;//部门列表
+  string position = 6;//职务
+  bool phoneHide = 7;//(true为开启隐藏 false为显示)
+  string number = 8;//工号
+  string nativePlace = 9;//籍贯
+  string gradSchool = 10;//毕业院校
+  int64 gradDate = 11;//毕业时间
+  string degree = 12;//学历
+  string major = 13;//专业
+  string remark = 14;//备注
+  int64 directLeader = 15;//直属上级
+  int64 jtm = 16;//入职时间
+  TrialDuration trialDuration = 17;//试用期时长
+  int64 regularDate =18;//转正日期
+  int64 contractStartDate = 19;//合同开始时间
+  int64 contractEndDate = 20;//合同结束时间
+  int64 birthday = 21;//生日
+  string emergContactName = 22;//紧急联系人
+  EmergContactRel emergContactRel = 23;///紧急联系人关系
+  string emergContactPhone = 24;//联系方式
+  int64 phoneSwitch = 25;
+  UserManager managerInfo = 26;//高管信息
+  bool addConfirm  = 27;//服务端赋值使用
+  string idcard = 28;//身份证号
+}
+//添加员工响应
+message AddUserQueryResponse{
+  int64 uid = 1;//添加员工uid
+  int64 status = 2;//1表示在其他公司存在过
+  repeated string cnameList = 3;//加入的其他公司
+}
+
+//移除员工请求
+message RemoveUserQuery{
+  int64 uid = 1;//移除的员工ID
+  UserStatus status = 2;//更新的状态
+
+}
+//移除员工响应
+message RemoveUserQueryResponse{
+
+}
+//更新员工请求
+message UpdateUserQuery{
+  int64 uid = 1;//用户id
+  string phone = 2;//员工手机号
+  string realn = 3;//员工姓名
+  UserGender gender = 4;//员工性别
+  int64 mainDept = 5;//主部门
+  repeated int64 depts = 6;//部门列表
+  string position = 7;//职务
+  bool phoneHide = 8;//号码隐藏(true为开启隐藏 false为显示)
+  string number = 9;//工号
+  string nativePlace = 10;//籍贯
+  string gradSchool = 11;//毕业院校
+  int64 gradDate = 12;//毕业时间
+  string degree = 13;//学历
+  string major = 14;//专业
+  string remark = 15;//备注
+  int64 directLeader = 16;//直属上级
+  int64 jtm = 17;//入职时间
+  TrialDuration trialDuration = 18;//试用期时长
+  int64 regularDate =19;//转正日期
+  int64 contractStartDate = 20;//合同开始时间
+  int64 contractEndDate = 21;//合同结束时间
+  int64 birthday = 22;//生日
+  string emergContactName = 23;//紧急联系人
+  EmergContactRel emergContactRel = 24;///紧急联系人关系
+  string emergContactPhone = 25;//联系方式
+  int64 phoneSwitch = 26;//手机号展示方式ConfigSetValue
+  UserManager managerInfo = 27;//高管信息
+  string idcard = 28;//身份证号
+}
+message UpdateUserQueryResponse{
+  repeated string cnameList = 1;
+}
+//员工批量操作
+enum Operate{
+  Operate_None = 0;
+  Operate_UpDept = 1;//修改部门
+  Operate_UpPosition = 2;//修改职务
+  Operate_EnableUser = 3;//启用员工
+  Operate_DisableUser = 4;//禁用员工
+  Operate_DelUser = 5;//删除员工
+  Operate_AddUser = 6;//添加员工
+  Operate_UpdateUser = 7;//更新员工
+  Operate_UpLeader = 8;//批量设置直属上级
+  Operate_Cancel = 9;//注销员工
+}
+//批量操作员工
+message BatchOperateUserQuery{
+  repeated int64 uids = 1;//员工id
+  Operate action = 2;//操作
+  string position = 3;//职务
+  repeated int64 dids = 4;//部门id
+  repeated User users = 10;//for exit group
+  int64 dleader = 11;//直属上级
+  int64 subCid = 12;//子公司ID
+}
+message BatchOperateUserQueryResponse{
+
+}
+
+//操作员工类型
+message OperateUserMsg{
+  repeated int64 uids = 1;//操作员工的uid
+  Operate operate = 2;//员工操作类型
+  int64 subCid = 3;//公司ID
+  bool cancel = 4;//是否来自主动注销
+}
+
+//员工列表请求
+message UserListQuery{
+  int64 skip = 1;
+  int64 limit = 2;
+  string keyWord = 3;//关键词
+  string position = 4;//职务
+  int64 dept =5;//部门
+  int64 disable  = 6;//账号启用和禁用状态
+  UserGender gender = 7;//员工性别
+  int64 start = 8;//开始时间
+  int64 end = 9;//结束时间
+  bool searchWaterCode = 10;//是否搜索水印
+}
+//员工列表响应
+message UserListQueryResponse{
+  int64 total = 1;//总数
+  repeated User data = 2;//员工列表
+}
+
+//部门直属员工列表请求
+message UserListByDeptQuery{
+  int64 limit = 1;
+  int64 skip = 2;
+  int64 dept = 3;//部门id
+}
+message UserListByDeptQueryResponse{
+  repeated User data = 1;//员工列表
+  int64 total = 2;
+}
+//添加管理员请求
+message CompanyAddAdminQuery{
+  repeated int64 uids = 1;//员工ID
+  string role = 2;//角色
+  string rules = 3;//权限用英文逗号隔开
+}
+message CompanyAddAdminQueryResponse{
+
+}
+
+message CompanyAdminChangeEvent{
+  repeated int64 uids = 1;
+  bool add = 2;//true为添加管理员，false为移除管理员
+  int64 subcid = 3; //子公司ID
+}
+
+message CompanyRemoveAdminQuery{
+  int64 uid= 1;//员工id
+}
+message CompanyRemoveAdminQueryResponse{
+
+}
+//管理员更新
+message CompanyUpAdminQuery{
+  int64 uid = 1;//管理员id
+  string rules = 3;//权限
+}
+message CompanyUpAdminQueryResponse{
+
+}
+//转让默认管理员
+message CompanyTransDefaultAdminQuery{
+  int64 uid = 1;//新的默认管理员
+}
+message CompanyTransDefaultAdminQueryResponse{
+
+}
+message CompanyAdmin{
+  int64 uid = 1;//员工id
+  string name = 2;//姓名
+  string number = 3;//工号
+  string phone = 4;//手机号
+  string roleNames = 5;//管理员角色
+  AdminStatus status = 6;//状态
+  int64 ctm = 7;//创建时间
+  string position = 9;//岗位
+  string rules = 10;//权限
+  bool default = 11;//默认管理员
+
+}
+//管理员列表请求
+message CompanyAdminListQuery{
+  int64 skip=1;
+  int64 limit =2;
+  string keyword = 3;
+}
+message CompanyAdminListQueryResponse{
+  repeated CompanyAdmin data=1;//管理员列表
+  int64 total = 2;//总数
+}
+//发送登录验证码请求
+message SendSmsQuery{
+  string phone = 1;//手机号
+}
+message SendSmsQueryResponse{
+
+}
+//管理员登录
+message CompanyAdminLoginQuery{
+  string phone  = 1; //手机号
+  string  code      = 2; //手机验证码
+}
+//管理员登录响应
+message CompanyAdminLoinQueryResponse{
+  string token = 1;//登录的token
+  string menus = 2;//菜单
+  User userInfo = 3;//员工信息
+  string roleNames = 4;//管理员角色
+  int64 ltm = 5;//上次登录时间
+  string ip = 6;//上次登录ip
+  repeated CompanyAdminRules menusRules = 7; //菜单
+  repeated int64 btnIds = 8;//按钮列表
+  repeated CompanyItem companys = 9;//企业数组
+  string realm =10;//域
+}
+
+message CompanyItem {
+  int64 id = 1;
+  string name = 2;
+  repeated CompanyAdminRules menusRules = 3; //菜单
+  repeated int64 btnIds = 4;//按钮列表
+  int64 ctm = 5;//创建时间
+  string logo =6;//企业logo
+  string mainDept = 7; //主部门
+  string position = 8;//职位
+  UserLoginStatusCode code = 9; //状态码 见枚举UserLoginStatusCode
+}
+
+message CompanyAdminRules{
+  int64                        id        = 1; //权限id
+  string                       name      = 2; //权限名称
+  string                       webPath   = 3; //前端路由
+  string                       adminPath = 4; //后端路由
+  int64                        pid       = 5; //父级id
+  int64                        ctm       = 6; //添加时间
+  int32                        level     = 7; //层级
+  int32                        isMenu    = 8; //是否菜单
+  int32                        sort      = 9; //排序
+  string                       icon      = 10; //图标
+  repeated CompanyAdminRules children  = 11;
+}
+
+
+//权限列表
+message CompanyAdminRulesQuery{
+
+}
+
+message CompanyAdminRulesQueryResponse{
+  repeated CompanyAdminRules data = 1;
+}
+
+
+
+
+//创建角色
+message CompanyCreateAdminRoleQuery{
+  string name  = 1; //角色名称
+  string rules = 2; //权限  英文逗号分隔
+}
+
+message CompanyCreateAdminRoleQueryResponse{
+
+}
+
+
+//角色列表
+message CompanyAdminRoleListQuery{
+
+}
+
+message CompanyAdminRoleListQueryResponse{
+  repeated CompanyAdminRole data = 1;
+}
+//管理员角色
+message CompanyAdminRole{
+  int64  id    = 1; //角色id
+  string name  = 2; //角色名称
+  string rules = 3;
+  int64  ctm   = 4; //创建时间
+}
+
+//修改角色
+message CompanyUpdateAdminRoleQuery{
+  int64  id    = 1; //角色id
+  string name  = 2; //角色名称
+  string rules = 3; //权限  英文逗号分隔
+}
+
+message CompanyUpdateAdminRoleQueryResponse{
+
+}
+
+//删除角色
+message CompanyRemoveAdminRoleQuery{
+  int64 id = 1; //角色id
+}
+
+message CompanyRemoveAdminRoleQueryResponse{
+
+}
+
+//考勤规则
+message AttendRule{
+  repeated WorkDay workday = 1;//工作日
+  repeated WeekDay holiday = 2;//休息日
+}
+
+//注销员工请求
+message CancelUserQuery{
+  UserStatus status = 1;//更新的状态
+  string phone = 2;//账号
+  string imei = 3;
+  string manufacturer = 4;
+  UserInfoSign sign = 5;//短信验证后的签名
+}
+//注销员工响应
+message CancelUserQueryResponse{
+
+}
+enum CompanyConfig{
+  CCfg_None = 0;
+  CCfg_WaterMark = 1;//水印设置
+  CCfg_MsgRecall = 2;//消息撤回
+  CCfg_Info = 3;//公司信息
+  CCfg_MsgLog = 4;//聊天记录
+  CCfg_Admin = 5;//后台地址 --弃用
+  CCfg_FileAutoClear = 6;//自动清理
+  CCfg_WebRtc = 7;//webrtc配置
+  CCfg_AutoServerUp = 8;//服务端自动更新
+  CCfg_CloudSpaceDistribute = 9;//云盘容量分配
+  CCfg_UserUpSizeLimit = 10;//单次上传限制
+  CCfg_HrRemind = 11;//人事提醒配置
+  CCfg_OfficeModule = 12;//办公模块
+  CCfg_Storage = 13;//存储配置
+  CCfg_MsgRecallCopy = 14;//服务器使用
+  CCfg_SignCompanyProductInfo = 15;//中心签名的企业信息，套餐、到期时间、席位等 SignCompanyProductInfo
+  CCfg_DirtyWord = 16;//敏感词配置
+  CCfg_Meeting = 17;//视频会议配置
+}
+enum UseRangeType{
+  UT_None = 0;//默认全公司
+  UT_Uid = 1;//适用用户
+  UT_Did = 2;//适用部门
+}
+//适用范围对象
+message UseRangeObj{
+  int64 oid =1;
+  UseRangeType ot = 2;
+  string oName = 3;
+}
+enum StorageDriver{
+  STORAGE_D_Local = 0;//本地资源
+  STORAGE_D_AliOss = 1;//阿里云
+  STORAGE_D_Platform = 2;//中心阿里云
+  STORAGE_D_Tencent = 3;//腾讯云
+  STORAGE_D_Huawei = 4;//华为云
+}
+
+message S3Cfg{
+  StorageDriver driver = 1;//存储方式
+  string bucket = 2;//存储bucket
+  string bucketEndpoint = 3;
+  string bucketDomain = 4;//bucket域名
+  string accessKey = 5;//oss key
+  string accessSecret = 6;//oss secret
+  bool cdn = 7;
+  string cdnDomain = 8;
+  string cdnKey = 9;
+  bool useSsl = 10;
+}
+
+message StorageCfg{
+  StorageDriver driver = 1;//存储方式
+  string bucket = 2;//存储bucket
+  string bucketEndpoint = 3;
+  string bucketDomain = 4;//bucket域名
+  string accessKey = 5;//oss key
+  string accessSecret = 6;//oss secret
+  bool cdn = 7;
+  string cdnDomain = 8;
+  string cdnKey = 9;
+  repeated StorageCfg others = 10;
+  S3Cfg old = 11;//升级前的旧存储配置
+
+  
+}
+//试用期配置
+message HrRemindCfg{
+  int64 leaderDay = 1;//负责人剩余天数提醒
+  repeated UseRangeObj uids = 2;//推送的负责人
+  bool remindStaff = 3;//是否提醒员工
+  int64 staffDay = 4;//员工的剩余天数提醒
+  string content = 5;//提醒内容
+}
+enum HrRemindOption{
+  HrRO_None = 0;
+  HrRO_Trail = 0x1;
+  HrRO_Contract = 0x2;
+  HrRO_Join = 0x4;
+  HrRO_Birth = 0x8;
+}
+message HrRemind{
+  int64 switch = 1;// 1-试用 2-合同 4-入职 8-生日
+  HrRemindCfg trail = 2;//试用
+  HrRemindCfg contract = 3;//合同
+  HrRemindCfg join = 4;//入职
+  HrRemindCfg birth = 5;//生日
+}
+message UserUpSizeLimit{
+  int64 size = 1;
+}
+
+message WebRtc{
+  string stun = 1;
+  string turn = 2;
+  string name = 3;
+  string pwd = 4;
+}
+message WaterMark{
+  bool open = 1;//是否开启
+  uint32 style = 2;//样式
+}
+
+message MsgRecall{
+  bool groupChat = 1;//群聊双向撤回
+  repeated int64 gt = 2;//1内部群2企业群3-部门群
+  repeated int64 role = 3;//1 企业管理员 2群主 3群管理员4普通成员
+  bool singleChat = 4;//单聊双向撤回
+  bool onlyCompany = 5;//是否开启内部沟通模式
+  bool limitCloud = 6;//限制员工使用云盘
+  bool limitCollect = 7;//限制员工使用收藏
+  repeated HolidayRangeObj groupLimit= 8;//群聊撤回限制
+  repeated HolidayRangeObj singleLimit = 9;//单聊撤回限制
+  repeated HolidayRangeObj collectLimit = 10;//收藏使用限制
+  repeated HolidayRangeObj cloudLimit = 11;//云盘使用限制
+  repeated HolidayRangeObj burnMsgLimit = 12;//密信使用限制
+  bool hideWordNav = 13;//隐藏办公导航栏
+  repeated HolidayRangeObj cutLimit = 14;//截屏使用限制
+  bool meeting = 15;//是否开启视频会议
+}
+
+message OfficeModuleConfig{
+  bool hide = 1;//是否隐藏办公模块
+}
+
+message CompanyInfo{
+  string name = 1;//企业名字
+  string logo = 2;//企业logo
+  int64 gid = 3;//企业群id
+  int64 subCid = 4;//企业id
+}
+message DirtyWordCfg{
+  int64 value = 1;//0x0 记录日志 0x1 记录日志+提示发送人 0x2 记录日志+拦截消息+提示发送人
+}
+message MsgLog{
+  bool openEncryption = 1;//开启端到端加密
+  bool keepRecords = 2;//保留记录
+  bool keepRevoke = 3;//保留撤回的消息
+  bool keepBurnMsg = 4;//保留闪信的消息
+  bool keepCustomer = 5;//保留员工和客户的消息
+}
+message AdminUrl{
+  string url = 1;
+}
+//CCfg_AutoServerUp
+message AutoServerUp{
+  bool up = 1;
+}
+//CCfg_CloudSpaceDistribute
+message CloudSpaceDistribute{
+  bool hasLimit = 1;
+  int64 size = 2;//字节大小
+}
+message CompanyConfigSetQuery{
+  CompanyConfig config = 1;//配置项
+  bytes value = 2;//配置值
+  string realm = 3;//域
+  int64 subcid = 4;//子公司id
+}
+message CompanyConfigSetQueryResponse{
+  string transTaskId = 1;
+}
+
+message CompanyConfigQuery{
+  repeated CompanyConfig config = 1;//配置项
+}
+message CompanyConfigQueryResponse{
+  repeated CompanyConfigSetQuery value = 2;//配置值
+  repeated CompanyConfigSetQuery watermark = 3;//多公司的水印配置值 水印配置逻辑特殊，多公司下只要有一个开启就开启
+}
+//管理员注销登录
+message CompanyAdminLogOutQuery{
+
+}
+message CompanyAdminLogOutQueryResponse{
+
+}
+
+//公司公钥信息
+message CompanyPubKeyInfos{
+  repeated CompanyPubKeyInfo pubs = 1;
+}
+
+message CompanyPubKeyInfo{
+  int64 ctm = 1; //创建时间
+  bytes pub = 2; //公司公钥
+}
+
+//中心、企业端签名信息
+message SignCompanyCenter{
+  string nonce = 1;//随机数
+  int64 tm = 2; //创建时间
+  string realm = 3; //域
+}
+
+message SignCompanyCenterInfo{
+  bytes sign = 1; //SignCompanyCenter 序列化后签名
+  bytes data = 2; //SignCompanyCenter 序列化数据
+}
+
+message UserDeptQuery{
+  int64 uid = 1;//用户id
+  repeated int64 oldDids = 2;//旧部门
+  repeated int64 newDids = 3;//新部门
+}
+
+message BatchUpUserDeptQuery{
+  repeated UserDeptQuery query = 1;
+}
+
+message DeptGroupCreateEvent{
+  repeated int64 dids = 1;
+}
+
+//公司密钥切换
+message CompanyKeyChangeQuery{
+  string realm = 1; //公司域
+  bytes priKey = 2; //rsa私钥
+  bytes pubKey = 3;//公钥
+}
+
+message CompanyKeyChangeQueryResponse{
+
+}
+
+//中心端下发切换公司密钥
+message Center2CompanyKeyChangeQuery{
+  string realm = 1; //公司域
+}
+
+message Center2CompanyKeyChangeQueryResponse{
+
+}
+
+message CompanyInitQuery{
+  string companyName = 1;//公司名字
+  string companyLogo = 2;//公司logo
+  int64 uid = 3;//管理员uid
+  string phone = 4;//手机号
+  string uname = 5;//管理员名字
+  string defaultStartPage = 6;//默认启动图
+  int64 companyId = 7;//公司ID
+  bool saasInit = 8;//saas初始化
+  bytes signProductData = 9;//签名的产品信息
+  bool exp = 10;//体验
+  repeated User robots = 11;//机器人
+  bytes priKey = 12; //rsa私钥
+  bytes pubKey = 13;//公钥
+}
+message CompanyInitQueryResponse{
+  bool init = 1;//是否已经初始化
+}
+
+
+
+
+//单聊
+message MsgSingleChat{
+  int64 fid = 1;//发起人id
+  string fname = 2;//发起人
+  string favatar = 3;//发起人头像
+  int64 tid= 4;//接收人id
+  string tname = 5;//接收人名字
+  string tavatar = 6;//接收人头像
+  int64 ltm = 7;//最近消息
+  int64 msg = 8;//消息总数
+}
+//群聊
+message MsgGroupChat{
+  int64 gid =1;//群id
+  string gname = 2;//群名字
+  string gavatar = 3;//群头像
+  int64 ltm = 7;//最近消息
+  int64 msg = 8;//消息总数
+  int64 fid = 9;//
+}
+
+//会话列表
+message MsgChatListQuery{
+  string keyword = 1;//搜索
+  int32 chatType = 2;//会话类型 1-单聊 2-群聊
+  int64 skip = 3;//
+  int64 limit = 4;//
+  int32 sort = 5;// 1-名字 2-时间
+
+}
+message MsgChatListQueryResponse{
+  repeated MsgSingleChat sc = 1;//单聊会话
+  repeated MsgGroupChat gc = 2;//群聊会话
+  int64 total = 3;
+}
+message MsgChatLog{
+  string msg = 1;
+  int64 ctm = 2;
+}
+message MsgChatLogListQuery{
+  int64 fid = 1;//标记会话
+  int64 tid = 2;//标记会话
+  int64 skip = 3;//
+  int64 limit = 4;//大小
+  int64 gid = 5;//群id
+  bool export = 6;//是否导出
+}
+message MsgChatLogListQueryResponse{
+  repeated MsgChatLog list = 1;
+  int64 total = 2;
+  string exportData =3;
+}
+//用户日志类型
+enum UserLogType{
+  ULOGT_None = 0;
+  ULOGT_Login = 1;//登录
+  ULOGT_MsgRecall = 2;//双/多向撤回消息
+  ULOGT_Cut = 3;//截屏
+  ULOGT_ViewPhone = 4;//看手机号
+  ULOGT_DownFile= 5;//下载文件
+  ULOGT_Exit = 6;//注销
+  ULOGT_UpFile = 7;//上传文件
+  ULOGT_DelFile = 8;//删除文件
+  ULOGT_AddUser = 9;//添加员工
+  ULOGT_EditUser = 10;//编辑员工
+  ULOGT_DelUser = 11;//删除员工
+  ULOGT_EditCompanyInfo = 12;//编辑企业信息
+  ULOGT_WaterMark = 13;//水印
+  ULOGT_AddAdmin = 14;//添加管理员
+  ULOGT_EditAdmin = 15;//编辑管理员
+  ULOGT_DelAdmin = 16;//删除管理员
+  ULOGT_EncChange = 17;//加密模式变更
+  ULOGT_ExportChat = 18;//导出聊天
+  ULOGT_TransFile = 19;//转发文件
+  ULOGT_ClearPriv = 20;//清除应用锁
+  ULOGT_UpAttendGroup = 21;//编辑考勤组
+  ULOGT_UpDept = 22;//编辑部门
+  ULOGT_AddCustomer = 23;//添加客户
+  ULOGT_RemoveCustomer = 24;//移除客户
+  ULOGT_DistributeCustomer = 25;//分配客户
+  ULOGT_AddNotice = 26;//添加公告
+  ULOGT_EditNotice = 27;//编辑公告
+  ULOGT_DelNotice = 28;//删除公告
+}
+
+message CompanyUserLog{
+  int64 id = 1;//日志id
+  int64 uid = 2;//用户uid
+  string uname =3;//用户名字
+  string phone = 4;//手机
+  UserLogType lt = 5;//日志类型
+  string ltStr= 6;//日志类型
+  string imei = 7;//设备编码
+  string phoneModel = 8;//手机型号
+  string version = 9;//版本
+  string ip = 10;//ip
+  int64 ctm = 11;//日志时间
+  string content = 12;//详情内容
+  string dept = 13;//部门信息
+  UserStatus status = 14;
+}
+message CompanyUserLogQuery{
+  string keyword =1;//关键词
+  int64 start = 2;//开始时间
+  int64 end = 3;//结束时间
+  UserLogType lt = 4;//日志类型
+  int64 skip = 5;
+  int64 limit = 6;
+}
+message CompanyUserLogQueryResponse{
+  int64 total = 1;
+  repeated CompanyUserLog list = 2;
+}
+
+message CompanyUserLogTypeQuery{
+
+}
+message CompanyUserLogType{
+    UserLogType lt = 1;//日志类型
+    string ltStr = 2;//日志说明
+}
+message CompanyUserLogTypeQueryResponse{
+  repeated CompanyUserLogType list = 1;
+}
+
+message CompanySiteMsgQuery{
+}
+message CompanySiteMsg{
+  int64 id = 1;//
+  string title =2;//标题
+  string content = 3;//内容
+  int64 ctm = 4;//创建时间
+  int64 rtm = 5;//查阅时间
+}
+message CompanySiteMsgQueryResponse{
+  int64 total = 1;
+  repeated CompanySiteMsg list = 2;
+}
+
+message CompanySiteMsgViewQuery{
+  repeated int64 ids = 1;
+}
+
+message CompanySiteMsgViewQueryResponse{
+
+}
+//用户日志双向撤回消息 lt-ULOGT_MsgRecall
+message UserLogMsgRecall{
+  string chat = 1;//会话类型+名称
+  int64 num = 2;//消息条数
+  int64 ctm = 3;//撤回时间
+  int64 uid = 4;//撤回人id
+  string uname = 5;//撤回人名字
+  int64 id = 6;//uid or gid
+  int64 it = 7;//IdTypes id类型
+}
+//用户日志截屏 lt-ULOGT_Cut
+message UserLogCut{
+  string page = 1;//页面
+  int64 ctm = 2;//截屏时间
+  int64 uid = 3;//截屏人id
+  string uname = 4;//截屏人名字
+}
+//用户日志查看手机号 lt-ULOGT_ViewPhone
+message UserLogViewPhone{
+  int64 viewUid = 1;//被查看人id
+  string viewUname = 2;//被查看人名字
+  int64 uid = 3;//查看人id
+  string uname = 4;//查看人名字
+  int64 ctm = 5;//查看时间
+}
+//用户日志上传文件 lt-ULOGT_UpFile
+message UserLogUpFile{
+  string fileName = 1;//文件名字
+  string fileLink = 2;//文件链接
+  int64 size = 3;//大小
+  int64 fileType = 4;// FileType
+  int64 ctm = 5;//上传时间
+  int64 uid = 6;//用户id
+  string uname = 7;//用户名字
+}
+//用户日志下载文件 lt-ULOGT_DownFile
+message UserLogDownFile{
+  string fileName = 1;//文件名字
+  int64 ctm = 2;//下载时间
+  int64 uid = 3;//下载人id
+  string uname =4;//下载人名字
+  int64 subCid = 5;
+  int64 fid = 6;
+}
+//用户日志删除文件 lt-ULOGT_DelFile
+message UserLogDelFile{
+  string fileName= 1;//文件名称
+  int64 fileUid = 2;//文件所有人id
+  string fileUname = 3;//文件所有人名字
+  int64 ctm = 4;//删除时间
+  int64 uid = 5;//删除人
+  string uname =6;//删除人名字
+  int64 fid = 7;//文件ID
+}
+//用户日志登录 lt-ULOGT_Login
+message UserLogLogin{
+  int64 ltm = 1;//登录时间
+  string ip = 2;//登录ip
+  int64 uid = 3;//登录人id
+  string uname = 4;//登录人名字
+}
+//用户日志注销 lt-ULOGT_Exit
+
+message UserLogExit{
+  int64 uid = 1;//注销人id
+  string uname = 2;//注销人名字
+  string phone = 3;//注销人手机号
+  int64 ctm = 4;//注销时间
+}
+message UserLogAddUser{
+  string phone = 1;
+  string name = 2;
+  string dept = 3;
+  string deptLeader = 4;
+  string directLeader = 5;
+  string userManager = 6;//UserManagerLog
+}
+message UserLogEditUser{
+  string old = 1;
+  string now = 2;
+  string name = 3;
+  string oldName = 4;
+  string oldDept = 5;
+  string nowDept = 6;
+  string oldDeptLeader = 7;
+  string nowDeptLeader = 8;
+  string oldDirectLeader = 9;
+  string nowDirectLeader = 10;
+  string oldUserManager = 11;//UserManager
+  string nowUserManager = 12;//UserManager
+}
+message UserLogDelUser{
+  User user = 1;
+  string deptLeader =2;
+  string directLeader = 3;
+}
+message UserLogEditCompanyInfo{
+  CompanyInfo old = 1;
+  CompanyInfo now = 2;
+}
+
+message UserLogWaterMark{
+  WaterMark old = 1;
+  WaterMark now = 2;
+}
+
+message UserLogAddAdmin{
+  repeated CompanyAdminRules menus = 1;
+  int64 uid = 2;
+  string name = 3;
+}
+message UserLogEditAdmin{
+  repeated CompanyAdminRules old = 1;
+  repeated CompanyAdminRules now = 2;
+  int64 uid = 3;
+  string name = 4;
+}
+message UserLogDelAdmin{
+  repeated CompanyAdminRules menus = 1;
+  int64 uid = 2;
+  string name = 3;
+}
+message UserLogEncChange{
+    MsgLog old = 1;
+    MsgLog now = 2;
+}
+
+message UserLogExportChat{
+  int32 chatType = 1;//会话类型 1-单聊 2-群聊
+  string name = 2;//会话名称
+  int64 msg =3 [jstype=JS_STRING];//消息条数
+}
+//转发文件上报内容
+message UserLogTransFile{
+  string fileName = 1;//转发的名字
+  int64 ctm = 2;//转发时间
+  int64 uid = 3;//转发人uid
+  string uname = 4;//转发人名字
+  repeated MsgAddress transObj = 5;
+  int64 fid = 8;//文件id
+  int64 subCid = 9;//文件所属
+
+}
+
+message UserLogClearPriv{
+  string uname = 1;//被操作人名字
+  int64 uid = 2;//被操作人ID
+  int64 subCid = 3;//操作企业
+  int64 clearTm = 4;//操作时间
+}
+//用户日志上报，客户端需上报下面三个
+// ULOGT_MsgRecall = 2;//双/多向撤回消息
+//  ULOGT_Cut = 3;//截屏
+//  ULOGT_ViewPhone = 4;//看手机号
+message CompanyUserLogUpQuery{
+  bytes data = 1;//日志详情
+  UserLogType lt = 2;//日志类型
+  UserDeviceInfo device = 3;//设备信息
+  int64 uid = 5;//
+  string realm = 6;//域
+  int64 subCid = 7;//所在企业
+  repeated int64 subCids = 8;//需要记录的企业ID
+  string dataJson =9;//web端
+}
+message CompanyUserLogUpQueryResponse{
+
+}
+
+message CompanyHomeDataQuery{
+  int64 start = 1;//开始时间
+  int64 end = 2;//结束时间
+}
+message CompanyHomeDataQueryResponse{
+  int64 all = 1;//总人数
+  int64 dept = 2;//部门人数
+  int64 admin = 3;//管理员人数
+  int64 remain = 4;//剩余席位
+  int64 login = 5;//登录人数
+  float activeRate = 6;//活跃率
+  int64 cloudUse = 7;//云盘使用人数
+  int64 attendUnusual = 8;//异常人数
+  bool trail = 9;//是否试用套餐
+  bool saasServer = 10;//是否托管
+  int64 state = 11;//企业状态
+  int64 deadline = 12;
+  bool lightAuth = 13;
+  int64 companySwitches = 14;
+  int64 remainCustomer = 15;
+  repeated int64 dangerFreeze = 16;
+  int64 expire = 17;//过期续费人数
+  int64 seat = 18;//总席位数
+  int64 customerSeat = 19;//总客户席位数
+}
+
+//管理员登录二维码获取
+message CompanyAdminLoginQrQuery{
+  string nonce = 1;
+}
+message CompanyAdminLoginQrQueryResponse{
+  string data = 1;
+}
+
+//管理员二维码登录
+message CompanyAdminQrLoginQuery{
+  string key = 1;//qrcodeinfo key值
+}
+message CompanyAdminQrLoginQueryResponse{
+  string ticket = 1;//临时票据
+}
+//管理员二维码登录确认
+message CompanyAdminQrLoginConfirmQuery{
+  string ticket = 1;
+  UserDeviceInfo  device = 2;//用户设备
+}
+message CompanyAdminQrLoginConfirmQueryResponse{
+
+}
+//管理员二维码登录检测
+message CompanyAdminQrLoginCheckQuery{
+  string v = 1;//二维码链接v值
+}
+
+
+
+message CompanyAdminQrLoginCheckQueryResponse{
+  int32 status = 8;//当前状态0-待扫码，1-已扫码待确认，2-确认登录
+  bytes sign = 9;//签名
+  string http = 10;//http msg
+  string realm = 11;
+  string ip = 12;
+}
+
+message AdminQrLoginQuery{
+  string sign = 1;//中心签名 SignUserLoginInfo
+  string realm = 2;//域
+  string ip = 3;//
+}
+message AdminQrLoginQueryResponse{
+  string token = 1;//登录的token
+  User userInfo = 3;//员工信息
+  string roleNames = 4;//管理员角色
+  int64 ltm = 5;//上次登录时间
+  string ip = 6;//上次登录ip
+  repeated CompanyAdminRules menusRules = 7; //菜单
+  repeated int64 btnIds = 8;//按钮
+  repeated CompanyItem companys = 9;//企业数组
+  string realm = 10;
+}
+
+message AdminUserAuthListQuery{
+
+}
+message AdminUserAuthListQueryResponse{
+  repeated CompanyAdminRules list = 1;//菜单列表
+  repeated int64 btnIds = 2;//按钮列表
+  int64 subCid = 3;
+  bool defaultAdmin = 4;//是否是主管理员
+
+}
+//清除当前保存的消息记录
+message MsgChatDelQuery{
+
+}
+message MsgChatDelQueryResponse{
+
+}
+//部门人员
+message DuSortMoveQuery{
+  repeated int64 did = 1;//部门ID
+  repeated int64 uid = 2;//uid
+}
+message DuSortMoveQueryResponse{
+
+}
+
+message AddTrailUserQuery{
+//  int64 uid = 1;
+  string phone = 2;
+}
+message AddTrailUserQueryResponse{
+  int64 uid = 1;
+}
+
+message DelTrailUserQuery{
+  repeated int64 uids = 1;
+}
+message DelTrailUserQueryResponse{
+
+}
+
+message ProxyRuleSaveQuery{
+  string rule = 1;
+  string target = 2;
+}
+
+message ProxyRuleSaveQueryResponse{
+  
+}
+
+message UserDataClearQuery{
+  repeated int64 uid = 1;//用户id
+}
+
+message UserDataClearQueryResponse{}
+
+//pb.Fids_Fids_OrgChangeEvent
+message OrgChangeEvent{
+  int64 subCid = 1;
+  bool dismissCompanyGroup = 2;//是否解散全员群
+}
+
+message CompanyInfoQuery{
+  int64 cid = 1;
+}
+
+message CompanyInfoQueryResponse{
+  CompanyInfo info = 1;
+}
+
+message CompanyCancelQuery{
+    int64 companyId = 1;//注销的企业ID
+}
+
+message CompanyCancelQueryResponse{
+
+}
+
+message AdminUserAuthListAllQuery{
+
+}
+message AdminUserAuthListAllQueryResponse{
+  repeated AdminUserAuthListQueryResponse companyAuthList = 1;
+}
+
+message CompanyCancel{
+  int64 subCid = 1;
+}
+
+//中心下发到企业修改企业环境变量配置
+message Center2CompanyChangeEnvQuery{
+  repeated Center2CompanyChangeEnv kvs = 1;//修改内容
+}
+
+message Center2CompanyChangeEnvQueryResponse{
+
+}
+
+message Center2CompanyChangeEnv{
+  string key = 1; //环境变量key
+  string val = 2; //环境变量值
+}
+
+//获取公司管理员
+message CompanyAdminQuery {
+}
+
+//获取公司管理员响应
+message CompanyAdminQueryResponse {
+  int64 defaultAdminId = 1;//默认管理员id
+  repeated int64 adminIds = 2;//管理员id列表
+}
+
+message UserSrpClearQuery{
+  int64 uid = 1;
+}
+message UserSrpClearQueryResponse{
+  
+}
+
+
+message StorageCfgChange{
+  StorageCfg old = 1;
+  StorageCfg now = 2;
+  string transTaskId= 3;
+}
+//企业产品信息中心签名存储
+message SignCompanyProductInfo{
+  int64 subCid = 1;//企业id
+  int64 deadline = 2;//到期时间
+  int64 seat = 3;//席位数
+  int64 companySwitches = 4;//套餐情况
+  int64 state = 5;//企业状态
+  int64 value = 6;//部署功能FuncDetail
+  string companyName = 7;//企业名字
+  int64 size = 8;//托管服务器云盘空间大小 单位G
+  bool lightAuth = 9;//轻度认证
+  int64 customerSeat = 10;//客户席位数
+  repeated int64 dangerFreeze= 11;//风控冻结的
+  bytes PubKey = 12;
+  bytes PriKey = 13;
+  string fingerprint = 14;//指纹
+
+}
+
+//短信发送日志列表
+message SmsSendLogListQuery{
+  int64 skip = 1; //分页起始位置
+  int64 limit = 2; //分页条数
+  int32 status = 3; //状态 发送状态 1等待回执 2发送失败 3发送成功
+  string phone = 4; //手机号
+}
+
+message SmsSendLogListQueryResponse{
+  int64 total = 1;
+  repeated SmsSendLog data = 2;
+}
+
+message SmsSendLog{
+  int64 id = 1;
+  string phone = 2; //手机号
+  string company = 3; //公司名称
+  int32 status = 4; //状态
+  string content = 5; //发送内容
+  string reason = 6; //发送失败原因
+  int64 ctm = 7; //发送时间
+  int32 times = 8; //重试次数
+  string usage = 9; //用途
+}
+
+//短信发送重试
+message SmsSendRetryQuery{
+  int64 id = 1;
+}
+
+message SmsSendRetryQueryResponse{
+
+}
+
+//公司证书列表
+message CompanyCertLogListQuery{
+  int64 skip = 1; //分页起始位置
+  int64 limit = 2; //分页条数
+  int64 day = 3; //最近几天过期
+}
+
+message CompanyCertLogListQueryResponse{
+  int64 total = 1;
+  repeated CompanyCertLog data = 2;
+}
+
+message CompanyCertLog{
+  string num = 1; //证书序列号
+  string company = 2; //公司名
+  int64 ctm = 3; //证书开始时间
+  int64 etm = 4; //证书结束时间
+}
+
+
+message AddImAgentQuery{
+  string name = 1;
+  string avatar = 2;
+  string desc = 3;
+  int64 uid = 4;
+}
+message AddImAgentQueryResponse{
+  string appKey = 1;
+  string appSecret = 2;
+}
+message ImAgent{
+  int64 uid = 1;
+  string name = 2;
+  string avatar = 3;
+  string desc = 4;
+  string appKey = 5;
+  string appSecret = 6;
+}
+message ImAgentListQuery{
+
+}
+message ImAgentListQueryResponse{
+  repeated ImAgent list = 1;
+  int64 total = 2;
+}
+
+message AgentSendMsgQuery{
+  repeated int64 uids = 1;
+  repeated int64 gids = 2;
+  string msg = 3;
+}
+
+message AgentSendMsgQueryResponse{
+
+}
+
+message AgentDelQuery{
+  int64 uid = 1;
+}
+message AgentDelQueryResponse{
+  
+}
+
+message AgentAccessTokenQuery{
+  string appkey = 1;
+  int64 timestamp = 2;
+  string nonce = 3;
+  string sign = 4;
+}
+
+message AgentAccessTokenQueryResponse{
+  string accessToken = 1;
+  int64 expire =2;//秒
+}
+
+message CompanyUserLogUpBatchQuery{
+  repeated CompanyUserLogUpQuery data = 1;
+}
+message CompanyUserLogUpBatchQueryResponse{
+
+}
+
+message UserLogEditAttendGroup{
+  string old = 1;//编辑前的 pb.AttendanceGroupWithUser json序列化
+  string now = 2;//编辑后的 pb.AttendanceGroupWithUser json序列化
+}
+
+//高管信息
+message UserManager{
+  bool open = 1;
+  repeated int64 dids = 2;
+  repeated int64 uids = 3;
+  int64 subCid = 4;//所属企业 server赋值
+  int64 uid = 5;//server 赋值
+  repeated string deptNames = 6;//部门名字 server赋值
+  repeated string unames = 7;//人员名字 server赋值
+}
+
+//高管查询
+message UserManagerQuery{
+  repeated int64 subCids = 1;
+}
+message UserManagerQueryResponse{
+  repeated UserManager list = 1;
+}
+message DeptLog {
+  int64 id= 1;
+  string name = 2;
+  int64 pid = 3;
+  string pname = 4;
+  repeated string leaders = 5;
+  bool openGroup = 6;
+  bool childJoin = 7;
+  string description = 8;
+  repeated int64 leaderUids = 9;
+}
+message UserLogUpDept{
+  string old = 1;// json deptlog
+  string now = 2;
+}
+
+message CompanyStateQuery{
+  int64 cid = 1;
+}
+message CompanyStateQueryResponse{
+  int64 state = 2;
+}
+message ImportEditUserRow{
+  repeated string col = 1;
+}
+message ImportEditUserEvent{
+  int64 taskId = 1;
+  repeated ImportEditUserRow users = 2;
+  int64 subCid = 3;
+}
+message ImportEditUserQuery{
+
+}
+message ImportEditUserQueryResponse{
+  int64 taskId = 1;
+}
+message EditUserTemplateQuery{
+  repeated int64 uids = 1;
+}
+message EditUserTemplateQueryResponse{}
+
+//客户日志
+message CustomerLog{
+  int64 status = 1;//1-增加 2-删除
+  int64 uid = 2;//客户id
+  string uname = 3;//客户名称
+  int64 oldMuid = 4;
+  string oldMname = 5;
+  int64 newMuid = 6;
+  string newMname = 7;
+  string phone = 8;
+}
+
+message OpenUserListQuery{
+  int64 uid = 1;
+  int64 limit = 2;
+}
+message OpenUser{
+  int64 uid = 1;
+  string uname = 2;
+  string phone = 3;
+}
+message OpenUserListQueryResponse{
+  repeated OpenUser users = 1;
+}
+
+message UserLogNotice{
+  int64 nid = 1;//公告id
+  int64 ptm= 2;//发布时间
+  string  title = 3;//标题
+  int64 switches = 4;//配置
+  int64 mtm = 5;//删除时间或者编辑时间
+  repeated User users = 6;//可见范围
+}
+
+message LicenseCreateQueryQuery{
+  int64 cid = 1;
+  int64 deadline =2;
+  int64 seat = 3;
+  string fingerprint = 4;
+}
+
+message LicenseCreateQueryQueryResponse{
+  string license = 1;
+}

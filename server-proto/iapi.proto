@@ -1,0 +1,38 @@
+
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbIApi";
+// option objc_class_prefix = "V2_";
+import "types.proto";
+import "msg.proto";
+
+
+//=======================================================================
+message IMsgToQueryOption{
+    //    bool any = 2; //any in sub filters, default is false
+        //broadcast
+        repeated int64 without = 4 [jstype=JS_STRING];//no uids
+        repeated int32 genders = 5; // if len>0
+        repeated int32 oss = 6; //if len>0, only os in, see pb_ids.OSs
+        repeated uint64 vers = 7 [jstype=JS_STRING]; //if len>0,versions range of [A,B], if A == B
+        repeated DeviceFirms firms = 8;//if len>0, only firm in
+    //    repeated int64 Birthdays = 9; //if len>0, range [A,B]
+        repeated string languages = 12; // if len>0
+    }
+// group:
+//      1. admin
+message IMsgToQuery{
+    uint64 flags = 2 [jstype=JS_STRING]; // combine of pbmsg.MsgToFlags. default is zero
+    MsgMessage msg = 4; //the msg
+    // int32 sid = 7;
+    IMsgToQueryOption opts = 14;//
+    repeated int64 mems = 15 [jstype=JS_STRING]; //for news
+}
+
+message IMsgToQueryResponse{
+    int64      smid = 3 [jstype=JS_STRING];
+}

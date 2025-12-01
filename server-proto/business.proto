@@ -1,0 +1,963 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "./pb;pb";
+option java_package = "com.union.im";
+option java_outer_classname = "PbBusiness";
+
+import "platform.proto";
+import "order.proto";
+import "meta.proto";
+import "user.proto";
+
+enum BusinessMsgType{
+  BMT_None = 0;
+  BMT_RecCoupon = 1;//收到优惠券
+  BMT_ExpireCoupon = 2;//优惠券过期
+  BMT_ApplyPass = 3;//企业认证通过
+  BMT_WorkOrderReply = 4;//工单回复
+  BMT_OrderClose = 5;//订单支付提醒
+  BMT_OrderSuccess = 6;//订单完成提醒
+  BMT_ReconciliationError = 7;//订单对公转账异常提醒
+  BMT_RefundFailed = 8;//订单退款申请未通过
+  BMT_RefundPass = 9;//订单退款申请已通过
+  BMT_InvoicePass = 10;//开票申请通过
+  BMT_InvoiceFailed = 11;//开票申请不通过
+  BMT_ExpireProduct = 12;//套餐过期提醒
+  BMT_WarnProduct = 13;//套餐预警提醒
+  BMT_WarnServer = 14;//服务配置提醒
+  BMT_SiteMsg = 15;//站内消息
+  BMT_ApplyRefuse = 16;//企业认证拒绝
+  BMT_ReauditReject = 17;//企业复审被驳回
+  BMT_ReauditNotice = 18;//企业复审提醒
+  BMT_AuthReconciliationError = 19;//认证对公转账异常提醒
+  BMT_ReversalRefund = 20;//冲正退款
+}
+
+enum CompanyUserOperationStep{
+  CULS_None = 0;
+  CULS_PhoneCode = 1;//获取验证码
+  CULS_Operation = 2;//操作
+  CULS_Cancel = 3;//注销操作
+}
+
+message CompanyUserSignUpOrSignInQuery{
+  CompanyUserOperationStep step = 1;//登陆步骤
+  PhoneCodeType CodeType = 2;//验证码类型
+  string phone = 3;
+  int32 code = 4;
+  string logidUrl = 5; //来源百度广告
+}
+
+message CompanyUserSignUpOrSignInQueryResponse{
+  int64 uid = 1 [jstype=JS_STRING];//账号id
+  string token = 2; //登录成功 token
+  int64 state = 3;//1-注册 2-登录
+}
+
+message CompanyUserLogOffQuery{
+  string phone = 1;//账号
+  int64 code = 2;//验证码
+}
+
+message BusinessHomePageQuery{
+}
+
+message PassAuth {
+  int64 light = 1;
+  int64 aid = 2;
+  int64 state = 3;
+  string cname = 4;
+  string creditCode = 5;//信用代码
+  int64 infoStatus = 6;
+  repeated string refuseFiled = 7;//需要修改的字段
+  int64 auditorId = 8;//审核人id
+  int64 companyState = 9;//企业状态
+
+}
+message BusinessHomePageQueryResponse{
+  string name = 1; //企业名称
+  int64 unRead = 2;//未读消息数量
+  string phone = 3;//账号
+  BusinessAuthState state = 4;//企业认证状态
+  string creditCode = 5;//信用代码
+  bool hasOrder = 6;//是否有生效订单
+  bool deploy = 7;//部署状态,体验的不算
+  bool hasRealm = 8;//是否已经加入了域
+  bool hasWaitConfirm = 9;//有待确认的主套餐购买
+  int64 waitPayOrder = 10;//待支付的订单
+  int64 freeUseCount = 11;//可用的试用次数
+  bool isFree = 12;//是否是试用套餐
+  bool isSelfService = 13;//是否是自用服务器
+  PassAuth passAuth = 14;
+  int64 aid = 15;//当前的认证id
+  string disableReason = 16;//封禁原因
+  int64 lastAid = 17;//最后提交的aid
+  int64 productVersion = 18;//产品版本 1-体验 2-试用 3-正式 0无
+  int64 productState = 19;//产品状态 1-免费体验 2-可试用 3-轻度试用 4-深度试用 5-正式使用
+  int64 companyState = 20 ;//1-封禁状态 2-过期状态
+}
+
+message CompanyUserInfoQuery{
+  int64 id = 1;//企业用户id
+}
+
+message CompanyUserInfoQueryResponse{
+  bool auth = 1;//是否认证
+  string name = 2; //企业名称
+  string phone = 4;//账号
+}
+
+message TrialApplyCreateQuery{
+  string uname = 1;//联系人名称
+  string phone = 2;//联系人电话
+  string cname = 3;//公司名称
+  string type = 4;//公司所属行业
+  int64 scale = 5;//公司人员规模
+  string location = 6;//公司所在地
+  string remark = 7;//备注
+}
+
+message TrialApplyCreateQueryResponse{
+  string companyName = 1;//已经加入的公司名称
+}
+
+//账号安全页面
+message AccountSecurityQuery{
+}
+
+message AccountSecurityQueryResponse{
+  string phone = 1;
+  string email = 2;//邮箱号
+  BusinessAuthState state = 3;//认证状态
+  string reason = 4;//驳回原因
+  string cname = 5;//企业认证名称
+  string uname = 6;//代理人名称
+  int64 ltm = 7;//上次登录时间
+  string ip = 8;//上次登录ip
+  repeated string refuseFiled = 9;//需要修改的字段
+  bool light = 10;//当前认证状态是否是轻度认证
+  int64 lastAid = 11;//最后提交的aid
+  bool isFr = 12;// 是否是活体验证
+}
+
+//提交工单
+message WorkOrderSubmitQuery{
+  int64 qtype = 3;//问题类型
+  string desc = 4;//问题描述
+  string phone = 5;//联系手机号
+  string email = 6;//联系邮箱
+  string annex = 7;//附件
+}
+
+message WorkOrderSubmitQueryResponse{
+
+}
+enum QuestionFrom{
+  WRF_None = 0;
+  WRF_Company = 1;//来自公司
+  WRF_Platform = 2;//来自平台
+}
+//工单回复
+message WorkOrderReplyQuery{
+  int64 wid = 1;//工单id
+  string desc = 2;//问题描述
+  string annex = 3;//附件
+  QuestionFrom  from = 4;//
+  string remark = 5;//备注内容
+}
+
+message WorkOrderReplyQueryResponse{
+
+}
+//工单详情
+message WorkOrderDetailQuery{
+  int64 wid = 1;
+  string number = 2;//工单号
+}
+message WorkOrderDetailQueryResponse{
+  WorkOrder detail = 1;//详情
+  repeated WorkOrderLog logs = 2;//记录
+}
+//工单列表
+message WorkOrderListQuery{
+  string number = 1;//单号
+  int64 start = 2;//起始日期
+  int64 end = 3;//结束日期
+  int64 skip = 4;//
+  int64 limit = 5;
+  int32 status = 6;//工单状态
+}
+message WorkOrderListQueryResponse{
+  int64 total = 1;
+  repeated WorkOrder list = 2;
+}
+
+enum CreateCompanyApplyStep{
+  CCAT_None = 0;
+  CCAT_Auth = 1;//校验信息
+  CCAT_TransId = 2;//提交单号
+  CCAT_Company = 3;//提交企业信息
+  CCAT_Credit_code = 4;//提交企业信用代码
+}
+
+message CreateCompanyApplyQuery{
+  string cname = 1;//企业名称
+  string businessLicense = 2; //营业执照
+  string creditCode = 3;//统一社会信用代码
+  int64 scale = 4;//员工规模
+  string location = 5;//企业所在地
+  string detailLocation = 6;//详细地址
+  string uname = 7;  //代理人名称
+  string idNumber = 8; //代理人身份证号
+  string idCardFront = 9;//代理人身份证人像面
+  string idCardBack = 10;//代理人身份证背面
+  string phone = 11; //代理人电话号码
+  string attorney = 12;//委托书
+  CreateCompanyApplyStep step = 13;//步骤
+  string attorneyName = 16;//代理书文件名
+  AuthType authType = 17;//认证人类型
+  string transId = 18;//单号
+  string legalIdCardFront = 19;//法人身份证人像面
+  string legalIdCardBack = 20;//法人身份证背面
+  string legalPhone = 21;//法人联系电话
+  string legalIdNumber = 22;//法人身份证号
+  int64 amount = 23;//企业认证金额
+  string legalName = 24;//法人姓名
+  string idCardHand = 25;//代理人手持身份证照片
+  string legalIdCardHand = 26;//法人手持身份证照片
+  bool draft = 27;//为true的时候表示草稿
+  repeated MsgMetaMediaInfo payEvidence = 28;//支付凭证
+  bool light = 29;//是否轻度试用
+}
+
+message CreateCompanyApplyQueryResponse{
+  string company = 1;//该用户已经加入的公司
+  int64 amount = 2;//企业认证金额
+  string transId = 3;//转账单号
+  int64 aid = 4;//申请id
+  string orderKey = 5;//标识码
+  repeated string refuseFiled =6;//需要修改的字段
+}
+
+message GetCompanyApplyQuery{
+  int64 lastAid=1;
+}
+
+message GetCompanyApplyQueryResponse{
+  int64 id = 1;//认证id
+  string cname = 2;//企业名称
+  string businessLicense = 3; //营业执照
+  string creditCode = 4;//统一社会信用代码
+  int64 scale = 5;//员工规模id
+  string location = 6;//企业所在地
+  string detailLocation = 7;//详细地址
+  string uname = 8;  //代理人名称
+  string idNumber = 9; //代理人身份证号
+  string idCardFront = 10;//身份证人像面
+  string idCardBack = 11;//身份证背面
+  string phone = 12; //代理人电话号码
+  string attorney = 13;//委托书
+  BusinessAuthState state = 14;//审核状态
+  string reason = 15;//驳回原因
+  string scaleDesc = 16;//规模详情
+  string attorneyName = 18;//代理书文件名
+  AuthType authType = 19;//认证人类型
+  string transId = 20;//单号
+  string legalIdCardFront = 21;//法人身份证人像面
+  string legalIdCardBack = 22;//法人身份证背面
+  string legalPhone = 23;//法人联系电话
+  string legalIdNumber = 24;//法人身份证号
+  int64 amount = 25;//企业认证金额
+  int64 ptm = 26;//支付时间
+  ReconciliationState rstate = 27;//对公转账认证状态
+  string legalName = 28;//法人姓名
+  string idCardHand = 29;//代理人手持身份证照片
+  string legalIdCardHand = 30;//法人手持身份证照片
+  repeated string refuseFiled = 31;//需要修改的字段
+  string orderKey = 32;
+  int64 mtm = 33;
+}
+
+message ChangeCompanyApplyQuery{
+  int64 id = 24;//认证id
+  string cname = 1;//企业名称
+  string businessLicense = 2; //营业执照
+  string creditCode = 3;//统一社会信用代码
+  int64 scale = 4;//员工规模
+  string location = 5;//企业所在地
+  string detailLocation = 6;//详细地址
+  string uname = 7;  //代理人名称
+  string idNumber = 8; //代理人身份证号
+  string idCardFront = 9;//代理人身份证人像面
+  string idCardBack = 10;//代理人身份证背面
+  string phone = 11; //代理人电话号码
+  string attorney = 12;//委托书
+  CreateCompanyApplyStep step = 13;//步骤
+  string attorneyName = 16;//代理书文件名
+  AuthType authType = 17;//认证人类型
+  string transId = 18;//单号
+  string legalIdCardFront = 19;//法人身份证人像面
+  string legalIdCardBack = 20;//法人身份证背面
+  string legalPhone = 21;//法人联系电话
+  string legalIdNumber = 22;//法人身份证号
+  int64 amount = 23;//企业认证金额
+  string legalName = 25;//法人姓名
+  string idCardHand = 26;//代理人手持身份证照片
+  string legalIdCardHand = 27;//法人手持身份证照片
+  bool draft = 28;//为true的时候表示草稿
+  repeated MsgMetaMediaInfo payEvidence = 29;//支付凭证
+  bool light = 30;//是否轻度认证
+}
+
+message ChangeCompanyApplyQueryResponse{
+  int64 amount = 1;//企业认证金额
+  string transId = 2;//单号
+  int64 aid = 3;//最新的申请id
+  string orderKey = 4;//识别码
+  repeated string refuseFiled = 5;//需要修改的字段
+}
+
+message WorkOrderCloseQuery{
+  int64 wid = 1;
+  QuestionFrom from = 2;
+  repeated FuncDetail func = 3;//完成部署的功能
+}
+message WorkOrderCloseQueryResponse{
+
+}
+
+enum CompanyUserChangeBindStep{
+  CUCBS_None = 0;
+  CUCBS_AuthCode = 1;//获取验证身份验证码
+  CUCBS_Auth = 2;//验证身份验证码
+  CUCBS_ChangeCode = 3;//新手机获取验证码
+  CUCBS_Change = 4;//换绑新手机
+}
+
+message CompanyUserChangeBindQuery{
+  CompanyUserChangeBindStep step = 1;//换绑步骤
+  PhoneCodeType codeType = 2;//验证码类型
+  string oldPhone = 3;//原手机号
+  string newPhone = 4;//换绑后手机号
+  int32 code = 5;//验证码
+}
+
+message CompanyUserChangeBindQueryResponse{
+}
+message CompanyUserAddress{
+  string name = 1;//收件人姓名
+  string area = 2;//地区
+  string address = 3;//地址
+  string phone = 4;//联系电话
+  int64 post = 5;//邮政编码
+  int64 id = 6;//
+  int64 ctm = 7;//
+  int64 mtm = 8;//
+  int64 cid = 9;//
+  bool default = 10;
+}
+//新增收货地址
+message CompanyUserAddressUpQuery{
+  string name = 1;//收件人姓名
+  string area = 2;//地区
+  string address = 3;//地址
+  string phone = 4;//联系电话
+  int64 post = 5;//邮政编码
+  int64 id = 6;//添加时传0
+  bool del = 7;//删除时为true
+  bool default = 8;//默认
+}
+
+message CompanyUserAddressUpQueryResponse{
+}
+message CompanyUserAddressListQuery{
+
+}
+
+message CompanyUserAddressListQueryResponse{
+  repeated CompanyUserAddress list = 1;
+}
+//新增开票信息
+message BusinessInvoiceUpQuery{
+  string title = 1;//发票抬头
+  string creditCode = 3;//统一社会信用代码
+  string bank = 4;//基本开户银行
+  string bankNumber = 5;//基本开户行账号
+  string location = 6;//企业注册地址
+  string phone = 7;//企业注册电话
+  int64 id = 8;//添加时传0
+  bool del = 9;//删除时为true
+  bool default = 10;//是否默认
+}
+
+message BusinessInvoiceUpQueryResponse{
+}
+
+message WorkOrderType{
+  int64 id = 1;
+  string title = 2;
+}
+message WorkOrderTypeListQuery{}
+
+message WorkOrderTypeListQueryResponse{
+  repeated WorkOrderType data = 1;//工单类型信息
+}
+
+message BusinessEmailUpQuery{
+  string email = 1;//邮箱
+  bool default = 2;//是否默认
+  int64 id = 3;//添加时传0
+  bool del = 4;//删除时传true
+}
+
+message BusinessEmail{
+  int64 id =1;
+  string email = 2;
+  bool default = 3;
+  int64 ctm = 4;
+  int64 mtm = 5;
+}
+
+message BusinessEmailUpQueryResponse{
+
+}
+
+message BusinessEmailListQuery{
+
+}
+message BusinessEmailListQueryResponse{
+  repeated BusinessEmail list = 1;
+}
+message BusinessInvoiceListQuery{
+
+}
+message BusinessInvoiceListQueryResponse{
+  repeated BusinessInvoiceInfo list = 1;
+}
+
+message BusinessCoupon{
+  int64 id = 1;//绑定优惠券id
+  string name = 2;//优惠券名称
+  CouponRebateMsg rebate = 3;//优惠券折扣信息
+  CouponReduceMsg reduce = 4;//满减折扣信息
+  CouponDiscountMsg discount = 5;//无门槛抵扣信息
+  int64 deadline = 6;//过期时间
+  CouponType type = 7;//优惠券类型
+  CouponUserState state = 8;//状态
+  string product = 9;//适用产品名
+  string productId = 10;//产品id
+  bool isAll = 11;//是否全部产品
+}
+
+message BusinessGetValidCouponQuery{
+  repeated int64 pids = 1;//产品id
+  int64 price = 2;//价格
+}
+
+message BusinessGetValidCouponQueryResponse{
+  repeated BusinessCoupon data = 1;//可使用的优惠券信息
+}
+
+message BusinessCouponListQuery{
+  int64 limit = 1;//拉取条数
+  int64 skip = 2;//起始位置
+}
+
+message BusinessCouponListQueryResponse{
+  int64 total = 1;//总数
+  repeated BusinessCoupon data = 2;//优惠券信息
+}
+
+enum CompanyUserState{
+  CPUS_None = 0;
+  CPUS_Cancel = 0x1;//注销
+  CPUS_BuiedTrail = 0x2;//购买过试用套餐了
+}
+
+message BusinessCompanyUserCancelQuery{
+  CompanyUserOperationStep step = 1;//步骤
+  PhoneCodeType CodeType = 2;//验证码类型
+  string phone = 3;//账号
+  int32 code = 4;//验证码
+  string sign = 5;//发送短信的签名
+}
+
+message BusinessCompanyUserCancelQueryResponse{
+  string sign = 6;
+}
+
+message BusinessMsgListQuery{
+  int64 limit = 1;
+  int64 skip = 2;
+}
+
+message BusinessMsg{
+  int64 id = 1;//商务消息id
+  string title = 2;//标题
+  string content = 3;//内容
+  int64 ctm = 4;//发布时间
+  bool unRead = 5;//是否未读
+  BusinessMsgType type = 6;//消息类型
+  int64 sid = 7;//对应的记录id
+  int64 cid = 8;//企业id
+  string annex = 9;//附件
+}
+
+message BusinessMsgListQueryResponse{
+  int64 total = 1;//总数
+  repeated BusinessMsg data = 2;//消息数据
+}
+
+message BusinessMsgGetQuery{
+  int64 id = 1;//消息id
+}
+
+message BusinessMsgGetQueryResponse{
+  BusinessMsg msg = 1;//消息内容
+}
+
+enum BusinessMsgOperation{
+  BNMO_None = 0;
+  BNMO_Read = 1;//标记已读
+  BNMO_AllRead = 2;//全部已读
+  BNMO_Delete = 3;//删除
+  BNMO_AllDelete = 4;//全部删除
+}
+
+message BusinessMsgOperationQuery{
+  repeated int64 ids = 1;//消息id
+  BusinessMsgOperation operation = 2;//操作类型
+}
+
+message BusinessMsgOperationQueryResponse{
+}
+
+message BusinessContactCreateQuery{
+  string name = 1;//联系人名称
+  string phone = 2;//联系方式
+  string content = 3;//内容
+  string logidUrl = 4; //来源百度广告
+}
+
+message BusinessContactCreateQueryResponse{
+}
+//企业服务配置
+message CompanyServerConfigQuery{
+  string ip  =1;
+}
+message CompanyServerConfigQueryResponse{
+  
+}
+
+//企业服务配置获取
+message CompanyServerConfigGetQuery{
+}
+message CompanyServerConfigGetQueryResponse{
+  string ip = 1;
+  bool sub = 2; //true 复用多企业，不用单独部署
+  bool isSelfServer = 3;//是否是自有服务器
+  bool deploy = 4;
+}
+
+//提交服务功能部署
+message FuncDeployAddQuery{
+  string phone = 1;//联系电话
+  repeated FuncDetail func = 2;//选中的功能
+}
+
+message FuncDeployAddQueryResponse{
+}
+
+message FuncDeployGetQuery{
+}
+
+message FuncDeployGetQueryResponse{
+  repeated WorkOrder data = 1;//部署工单内容
+}
+
+message ImUserQuitQuery{
+  CompanyUserOperationStep step = 1;//验证码相关步骤
+  int32 code = 2;//验证码
+}
+
+message ImUserQuitQueryResponse{
+}
+
+message ServerHealthCheckQuery{
+
+}
+message ServerHealthCheckQueryResponse{
+  bool ok = 1;
+}
+
+
+
+message CompanyApplyFiledQuery{
+
+}
+message CompanyApplyFiledQueryResponse{
+  repeated CompanyApplyFiled list = 1;
+}
+
+message CompanyApplyDraftQuery{
+
+}
+message CompanyApplyDraftQueryResponse{
+  CreateCompanyApplyQuery data = 1;
+  CreateCompanyApplyStep step = 2;//步骤
+  int64 mtm = 3;
+}
+
+//ip提交时校验
+message CompanyIpExistsQuery{
+  string ip = 1; //ip
+}
+
+message CompanyIpExistsQueryResponse{
+  bool exists = 1; //true 已存在 false 不存在
+  string phone = 2; //手机号
+  string company = 3; //公司名称
+}
+
+//多企业发送短信
+message CompanyIpPhoneSmsSendQuery{
+  string ip = 1; //ip
+}
+
+message CompanyIpPhoneSmsSendQueryResponse{
+
+}
+
+//多企业校验
+message CompanyIpPhoneCheckQuery{
+  string ip = 1; //ip
+  string code = 2; //验证码
+}
+
+message CompanyIpPhoneCheckQueryResponse{
+
+}
+
+//托管服务器添加
+message CompanySassServerAddQuery{
+  string ip = 1; //ip地址
+  int32 apiPort = 2;//http入口端口号
+  int32 innerPort = 3; //内部端口号
+  int32 proxyPort = 4; //代理端口号
+  int32 rpcPort = 5; //rpc端口号
+  int32 tcpPort = 6 ;//tcp端口号
+  int32 quicPort = 7; //quic端口号
+  int32 useage = 8;//用途
+}
+
+message CompanySassServerAddQueryResponse{
+
+}
+
+//托管服务器修改
+message CompanySassServerEditQuery{
+  int64 cid = 8; //公司id
+  string ip = 1; //ip地址
+  int32 apiPort = 2;//http入口端口号
+  int32 innerPort = 3; //内部端口号
+  int32 proxyPort = 4; //代理端口号
+  int32 rpcPort = 5; //rpc端口号
+  int32 tcpPort = 6 ;//tcp端口号
+  int32 quicPort = 7; //quic端口号
+}
+
+message CompanySassServerEditQueryResponse{
+
+}
+
+//托管服务器列表
+message CompanySassServerListQuery{
+  int32 skip = 1; //分页起始位置
+  int32 limit = 2; //分页条数
+  string ip = 3; //ip搜索
+  int32 status = 4; //0未使用 1已使用 2部署中 获取全部传负数 3-未到期 4-已到期
+  int64 deadlineStatus = 5;//到期状态 1-未到期 2-已到期
+
+}
+
+message CompanySassServerListQueryResponse{
+  repeated CompanySassServerInfo data = 1;
+  int64 total = 2;
+}
+
+message CompanySassServerInfo{
+  int64 cid = 1; //公司id
+  string ip = 2; //服务器ip
+  int32 apiPort = 3;//http入口端口号
+  int32 innerPort = 4; //内部端口号
+  int32 proxyPort = 5; //代理端口号
+  int32 rpcPort = 6; //rpc端口号
+  int32 tcpPort = 7 ;//tcp端口号
+  int32 quicPort = 8; //quic端口号
+  int32 status = 9; //0未使用 1已使用
+  string cname = 10;
+  int64 deadline = 11;//到期时间
+  int64 useage = 12;
+  int64 companyState = 13;
+}
+
+enum SassServerApplyType{
+  SSAT_None = 0;
+  SSAT_Private = 1; //自有部署
+  SSAT_Sass = 2; //托管服务
+}
+
+//托管服务试用申请
+message CompanySassServerApplyQuery{
+    SassServerApplyType type = 1; //部署类型
+}
+
+message CompanySassServerApplyQueryResponse{
+  bool canUse = 1; //true 托管服务时，表示可立即试用，false 则需等待部署
+}
+
+//新版试用申请列表
+message CompanySassServerApplyListQuery{
+  int32 skip = 1; //分页起始位置
+  int32 limit = 2; //分页条数
+  int32 type = 3; //申请类型 1自有服务  2托管服务
+  int32 status = 4; //类型为托管服务时状态 0待分配 1已分配 全部传负数
+  int64 formal = 5;//默认筛选试用套餐
+  string cname = 6;//企业名
+}
+
+message CompanySassServerApplyListQueryResponse{
+  repeated CompanySassServerApplyInfo data = 1;
+  int64 total = 2;
+}
+
+message CompanySassServerApplyInfo{
+  int64 id = 1;
+  string name = 2; //用户名称
+  string phone = 3; //手机号
+  string companyName = 4; //公司名称
+  int32 type = 5; //申请类型 1自有服务  2托管服务
+  int32 status = 6; //类型为托管服务时状态 0待分配 1已分配
+  int64 ctm = 7; //申请时间
+}
+
+//分配托管服务
+message CompanySassServerApplyAssignQuery{
+  int64 id = 1;
+  int64 formal=2;//是否是正式套餐
+}
+
+message CompanySassServerApplyAssignQueryResponse{
+
+}
+
+
+enum EventTrackType{
+  ETT_None = 0;
+  ETT_HomePageEnter = 1; //进入官网首页
+  ETT_AuthPage1Enter = 2; //进入认证第一页
+  ETT_AuthPage2Enter = 3; //进入认证第二页
+  ETT_AuthPage3Enter = 4; //进入认证第三页
+  ETT_AuthPage1ErrParam = 5; //认证第一页表单提交报错字段
+  ETT_AuthPage2ErrParam = 6; //认证第二页表单提交报错字段
+  ETT_AuthPage3ErrParam = 7; //认证第三页表单提交报错字段
+  ETT_AuthPage1Save = 8;//认证第一页保存信息
+  ETT_AuthPage2Save = 9;//认证第二页保存信息
+  ETT_AuthPage3Save = 10;//认证第三页保存信息
+  ETT_AuthSubmit = 11;//认证信息提交
+  ETT_FreeUseButton = 12; //侧边免费使用按钮点击
+  ETT_ConsultButton = 13; //在线咨询按钮点击
+  ETT_ContactButton = 14; //联系我们按钮点击
+  ETT_ContactAndCallButton = 15; //联系我们 预约回电 按钮点击
+  ETT_DownloadButton = 16; //应用下载 按钮点击
+  ETT_AboutButton = 17; //关于我们 按钮点击
+  ETT_AboutAndFreeUseButton = 18; //关于我们 免费使用 按钮点击
+  ETT_ProductFreeUseButton = 19; //产品套餐 免费使用 按钮点击
+  ETT_PurchaseButton = 20; //购买按钮点击
+  ETT_CsButton = 21; //联系客服按钮点击
+  ETT_LoginButton = 22; //登录/注册按钮点击
+  ETT_LoginSuccess = 23;//登录/注册成功
+  ETT_Experience = 24;//轻度体验按钮
+  ETT_Try = 25;//深度试用按钮
+  ETT_WeiXin = 26;//微信咨询
+  ETT_ExperienceAuthPage1Enter = 27; //轻度体验认证第一页
+}
+
+//数据埋点
+message EventTrackingQuery{
+    EventTrackType evt = 1; //事件类型
+    EventTrackType subEvt = 2; //当事件类型为离开官网和认证页面时，同时触发的类型，比如用户进入官网首页，然后点击了联系我们按钮，则evt为按钮事件，subEvt为进入首页
+    EventTrackingExtra extra = 3; //事件附带的额外信息
+    int32 platform = 4; //0 pcWeb  1h5
+}
+
+message EventTrackingQueryResponse{
+
+}
+
+
+//    渠道 1百度 2脉脉 3知乎 4头条 5百家号  6搜狐  7csdn  8网易  9freebuf  10公众号 11抖音  12快手 13微信视频号
+enum HomeOrigin{
+  HO_Search = 0;//自然搜索
+  HO_BdAd = 1; //百度广告
+  HO_MmAd = 2; //脉脉广告
+  HO_ZhAd = 3; //知乎广告
+  HO_TtAd = 4; //头条广告
+  HO_BjhAd = 5; //百家号广告
+  HO_ShAd = 6; //搜狐广告
+  HO_CsdnAd = 7; //csdn广告
+  HO_WyAd = 8; //网易广告
+  HO_FbAd = 9; //freebuf广告
+  HO_GzhAd = 10; //公众号广告
+  HO_DyAd = 11; //抖音广告
+  HO_KsAd = 12; //快手广告
+  HO_WxsAd = 13; //微信视频号广告
+}
+
+message EventTrackingExtra{
+    HomeOrigin origin = 1;//首页来源渠道 用户进入官网首页时需传
+    string ErrParam = 2; //认证页面表单错误字段,错误字段的json字符串，错误字段和对应的值
+    int64 uid = 3; //uid
+    string channel = 4;//渠道
+}
+
+//数据埋点导出
+message EventTrackingExportQuery{
+  int64 stm = 1; //开始时间
+  int64 etm = 2; //结束时间
+}
+
+message EventTrackingExportQueryResponse{
+  string data = 1; //导出的数据
+}
+//清理托管服务器
+message CompanySassServerClearQuery{
+  int64 cid = 1;
+  UserCompanyDomainConfigInfo oldDomain = 2;//server for use
+}
+message CompanySassServerClearQueryResponse{
+  
+}
+
+//推广数据留存
+message PromoteDataAddQuery{
+  HomeOrigin origin = 1;//渠道
+  int32 os = 2; //1pc  2h5
+  int32 type = 3; //类型 4快捷留咨询  5客服会话  6轻度试用  7完整试用  8购买套餐
+  string content = 5; //咨询内容
+  string logidUrl = 6; //来源百度广告
+}
+
+message PromoteDataAddQueryResponse{
+
+}
+
+//推广数据留存列表
+message PromoteDataListQuery{
+  int64 skip = 1;
+  int64 limit = 2;
+  int64 stm = 3; //开始时间
+  int64 etm = 4; //结束时间
+  int32 os = 5;// 端侧 1pc  2h5
+  int32 tp = 6; //类型  1注册  2加微  3表单留咨  4快捷留咨  5客服会话
+  repeated string channel = 7; //渠道
+  bool export = 8; //true 导出数据
+  repeated string words = 9; //关键词
+}
+
+message PromoteDataListQueryResponse{
+  int64 total = 1;
+  repeated PromoteDataInfo data = 2;
+  string exportData = 3; //导出数据
+}
+
+message PromoteDataInfo{
+  int64 id = 1;
+  string ip = 2; //ip
+  string ipAddr = 3; //ip地址
+  string channel = 4; //渠道
+  int32 tp = 5; //类型  1注册  2加微  3表单留咨  4快捷留咨  5客服会话
+  int32 os = 6; //端侧 1pc  2h5
+  string phone = 7; //联系方式
+  string extra = 8; //其他
+  int64 ctm = 9; //创建时间
+  string words = 10; //关键词
+}
+
+message CompanyTestClearQuery{
+  repeated int64 cids = 1;
+}
+message CompanyTestClearQueryResponse{
+
+}
+
+enum SaasServerUsage{
+  SAAS_SU_None = 0;
+  SAAS_SU_Exp = 1;//体验版本
+}
+
+
+message OWTicketQuery{
+
+}
+message OWTicketQueryResponse{
+  string ticket = 1;
+}
+message OWSsoLoginQuery{
+  string ticket = 1;
+}
+message OWSsoLoginQueryResponse{
+  int64 uid = 1 [jstype=JS_STRING];//账号id
+  string token = 2; //登录成功 token
+  int64 state = 3;//1-注册 2-登录
+}
+
+
+message ApplySubmitEvent{
+  CreateCompanyApplyQuery create = 1;
+  ChangeCompanyApplyQuery change = 2;
+  bytes verifyRes =3;//四要素识别结果
+}
+
+
+message CompanyUserStatusQuery{
+
+}
+//部署状态
+message DeployStatus{
+  string ip = 1;
+  bool sub = 2; //true 复用多企业，不用单独部署
+  bool isSelfServer = 3;//是否是自有服务器
+  bool deploy = 4;
+  //当前加入的域
+  int64 realm = 5;
+}
+message CompanyUserStatusQueryResponse{
+  //认证状态
+  PassAuth passAuth = 1;//上次认证通过的状态
+  PassAuth lastAuth = 2;//最新认证状态
+  //部署状态
+  DeployStatus deployStatus = 3;
+
+  //套餐状态
+  int64 productVersion = 4;//套餐类型
+  int64 freeUseCount =5;//可用的试用次数
+  bool hasOrder = 6;//是否下过单
+  int64 deadline = 7;//到期时间
+  int64 seat = 8;//席位个数
+  bool boughtFormal = 9;//买过正式套餐
+  PassAuth lastLightAuth = 10;//最后提交的轻度认证记录
+  PassAuth lastNormalAuth = 11;//最后提交的完整认证记录
+
+}
+
+//删除推广数据
+message PromoteDataDeleteQuery{
+  repeated int64 ids = 1; //id集合
+}
+
+message PromoteDataDeleteQueryResponse{
+  
+}

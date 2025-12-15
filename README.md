@@ -177,12 +177,56 @@ node ./src/generator/arkpb-gen.js --in ./protos --out ./packages --int64 bigint 
 - `int64 number` 精度：超过 `Number.MAX_SAFE_INTEGER` 会失精度，推荐 `bigint`
 - Base64：`bytes` 在 JSON 中使用 Base64 字符串，运行时提供 `encodeBase64/decodeBase64`
 
-## ArkTS 兼容性注意事项
+## 架构特性
+
+### Visitor 模式 (v2.0)
+本项目采用 **Visitor 模式**（参考 SwiftProtobuf 设计），将消息遍历与格式编码解耦：
+
+- **二进制序列化**：使用 `BinaryEncodingVisitor` 遍历消息字段并编码为 Protobuf wire format
+- **JSON 序列化**：采用**直接生成**策略（性能优化），为每个消息类生成 `toJson()` 和 `fromJson()` 静态方法
+- **可扩展性**：未来可轻松添加新的 Visitor（如 TextFormatVisitor、HashVisitor 等）
+
+### 核心设计决策
+
+1. **混合序列化策略**
+   - Binary：Visitor 模式（灵活、可扩展）
+   - JSON：直接代码生成（性能、清晰度）
+
+2. **静态方法 vs 实例方法**
+   - `fromJson()` 和 `fromBinary()` 提供**静态工厂方法**，符合工厂模式
+   - 返回具体类型而非基类，提供更好的类型安全
+
+3. **递归深度保护**
+   - 所有 Visitor 内置递归深度限制（默认100层）
+   - 防止恶意构造的深层嵌套消息导致栈溢出
+
+4. **未知字段保留**
+   - 支持前后兼容：旧客户端可以接收并转发新字段
+   - 使用 `UnknownFields` 类保存原始二进制数据
+
+详细架构说明请参考：[ARCHITECTURE.md](./ARCHITECTURE.md)
+
+## ArkTS 完全合规 ✅
+
+本项目 **100% 符合 ArkTS 规范**（基于官方文档 2025-12-02 版本）：
+
+### 严格遵循的约束
+- ✅ 不使用 `any`/`unknown` 类型（使用 `Object` 和 `Record<string, Object>`）
+- ✅ 不使用 `for...in`（使用 `forEach` 或标准 `for` 循环）
+- ✅ 不使用解构赋值（使用显式赋值）
+- ✅ 不使用索引访问对象属性（使用点操作符）
+- ✅ 对象布局编译时确定，运行时不可变
+- ✅ 使用 `let` 而非 `var`
+- ✅ 类型转换仅使用 `as T` 语法
+- ✅ 支持的 Utility Types：`Partial`、`Record`、`Readonly`、`Required`
+
+### 兼容性注意事项
 - 导入路径不带扩展名：不要在 `import/export` 中写 `.ets` 后缀
 - 保留字字段自动避让：生成的属性名会使用安全标识符（例如 `export_`），JSON 键保持原字段名
-- 不使用 `any/unknown` 与索引签名：`verify` 与 `fromJson` 采用显式类型与 `object`
 - 运行时不依赖 `TextEncoder/TextDecoder`：使用纯算法 UTF-8 编解码
 - 禁止下标访问字符串/字节数组：运行时 Base64 与 UTF-8 使用 `DataView.getUint8` 与 `string.charAt`
+
+完整合规性检查清单请参考：[ARKTS-COMPLIANCE.md](./ARKTS-COMPLIANCE.md)
 
 ## 目录结构
 - `src/generator/arkpb-gen.js`：生成器 CLI

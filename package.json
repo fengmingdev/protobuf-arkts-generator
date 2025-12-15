@@ -1,6 +1,6 @@
 {
   "name": "protobuf-arkts-generator",
-  "version": "0.1.1",
+  "version": "0.1.0",
   "private": false,
   "type": "module",
   "description": "HarmonyOS ArkTS Protobuf 代码生成器，纯 ArkTS 运行时与服务客户端",

@@ -1,0 +1,17 @@
+// Test proto for Visitor pattern V2.0
+syntax = "proto3";
+
+package test;
+
+message Person {
+  string name = 1;
+  int32 age = 2;
+  repeated string emails = 3;
+  Address address = 4;
+}
+
+message Address {
+  string street = 1;
+  string city = 2;
+  string zip_code = 3;
+}

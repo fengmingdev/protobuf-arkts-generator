@@ -185,6 +185,9 @@ function isPackable(f) {
 function readerMethodName(f, int64Mode) {
   if (f.resolvedType && (f.resolvedType instanceof protobuf.Enum)) return 'int32'
   switch (f.type) {
+    case 'string': return 'string'
+    case 'bytes': return 'bytes'
+    case 'bool': return 'bool'
     case 'int32':
     case 'uint32': return 'int32'
     case 'sint32': return 'sint32'
@@ -199,8 +202,362 @@ function readerMethodName(f, int64Mode) {
     case 'sfixed64': return 'sfixed64'
     case 'float': return 'float'
     case 'double': return 'double'
-    case 'bool': return 'bool'
     default: return 'int32'
+  }
+}
+
+/**
+ * Get JSON type for a protobuf field (for JSON interface generation)
+ * Returns the TypeScript type used in JSON interfaces
+ */
+function getJsonType(field, int64Mode, aliasMap) {
+  if (field.resolvedType) {
+    if (field.resolvedType instanceof protobuf.Enum) {
+      // Enum: string (when using names mode) or number
+      return 'string | number'
+    } else {
+      // Message: use the JSON interface type
+      const full = (field.resolvedType.fullName || '').replace(/^\./, '')
+      const alias = (aliasMap.get(full) && aliasMap.get(full).local) || field.resolvedType.name
+      return `${alias}JSON`
+    }
+  }
+
+  // Scalar types
+  switch (field.type) {
+    case 'string': return 'string'
+    case 'bool': return 'boolean'
+    case 'bytes': return 'string' // Base64 encoded
+    case 'double':
+    case 'float':
+    case 'int32':
+    case 'uint32':
+    case 'sint32':
+    case 'fixed32':
+    case 'sfixed32':
+      return 'number'
+    case 'int64':
+    case 'uint64':
+    case 'sint64':
+    case 'fixed64':
+    case 'sfixed64':
+      return int64Mode === 'number' ? 'number' : 'string'
+    default:
+      return 'Object'
+  }
+}
+
+/**
+ * Get map key type for JSON (always string)
+ */
+function getJsonMapKeyType(field) {
+  // In JSON, all map keys must be strings
+  return 'string'
+}
+
+/**
+ * Generate JSON interface for a message
+ * This interface defines the shape of JSON objects for toJson/fromJson
+ *
+ * IMPORTANT: For ArkTS compatibility, Map fields are represented as arrays of {key, value} pairs
+ * instead of objects, since ArkTS doesn't allow index access like obj[key]
+ */
+function generateJsonInterface(className, fields, oneofs, int64Mode, aliasMap) {
+  const lines = []
+  lines.push(`export interface ${className}JSON {`)
+
+  // Regular fields
+  for (const f of fields) {
+    const fname = f.name
+    let jsonType
+
+    if (f.map) {
+      // Map fields: Use array of {key, value} pairs for ArkTS compatibility
+      // Standard Protobuf JSON uses objects, but ArkTS doesn't allow obj[key] access
+      const keyType = getJsonMapKeyType(f)
+      const valueType = getJsonType(f, int64Mode, aliasMap)
+      jsonType = `Array<{key: ${keyType}, value: ${valueType}}>`
+    } else if (f.repeated) {
+      // Repeated fields: Array<Type>
+      const elemType = getJsonType(f, int64Mode, aliasMap)
+      jsonType = `Array<${elemType}>`
+    } else {
+      // Singular fields
+      jsonType = getJsonType(f, int64Mode, aliasMap)
+    }
+
+    // All fields are optional in JSON
+    lines.push(`  ${fname}?: ${jsonType}`)
+  }
+
+  // Oneof fields - each variant appears as optional field in JSON
+  // (only one will be set at a time, but JSON structure doesn't enforce this)
+  for (const g of oneofs) {
+    // Oneof fields are already included in regular fields
+    // No additional work needed here
+  }
+
+  lines.push(`}`)
+  return lines
+}
+
+/**
+ * Generate CreateInput interface for create() method
+ * ArkTS doesn't allow object literal types, so we must define an interface
+ */
+function generateCreateInterface(className, fields, oneofs, int64Mode, aliasMap) {
+  const lines = []
+  lines.push(`export interface ${className}CreateInput {`)
+
+  // Regular fields - all optional with the actual message field type
+  for (const f of fields) {
+    const fnameSafe = safeIdent(f.name)
+    const ftype = f.resolvedType
+      ? (aliasMap.get((f.resolvedType.fullName||'').replace(/^\./,''))?.local || f.resolvedType.name)
+      : typeFor(f, int64Mode)
+    const finalType = f.repeated ? `${ftype}[]` : ftype
+    lines.push(`  ${fnameSafe}?: ${finalType}`)
+  }
+
+  // Oneof fields
+  for (const g of oneofs) {
+    lines.push(`  ${g.name}?: { case: string; value?: Object }`)
+  }
+
+  lines.push(`}`)
+  return lines
+}
+
+/**
+ * Generate toJson method body for ArkTS compatibility
+ * Uses dot notation instead of index access
+ */
+function generateToJsonMethod(className, fields, oneofs, int64Mode, aliasMap, jsonEnumMode, msg) {
+  const lines = []
+  lines.push(`  static toJson(m: ${className}): ${className}JSON {`)
+  lines.push(`    const o: ${className}JSON = {}`)
+
+  for (const f of fields) {
+    const fname = f.name
+    const fnameSafe = safeIdent(fname)
+    const alias = f.resolvedType ? (aliasMap.get((f.resolvedType.fullName||'').replace(/^\./,''))?.local || f.resolvedType.name) : undefined
+
+    if (f.map) {
+      // Map fields: convert to array of {key, value} pairs
+      lines.push(`    if (m.${fnameSafe}.size > 0) {`)
+      lines.push(`      const arr: Array<{key: string, value: any}> = []`)
+      lines.push(`      for (const [k, v] of m.${fnameSafe}.entries()) {`)
+
+      if (f.resolvedType && !(f.resolvedType instanceof protobuf.Enum)) {
+        // Message value
+        lines.push(`        arr.push({key: String(k), value: ${alias}.toJson(v)})`)
+      } else {
+        // Scalar or enum value
+        const valueExpr = getJsonValueExpression('v', f, int64Mode, alias, jsonEnumMode)
+        lines.push(`        arr.push({key: String(k), value: ${valueExpr}})`)
+      }
+
+      lines.push(`      }`)
+      lines.push(`      o.${fname} = arr`)
+      lines.push(`    }`)
+    } else if (f.repeated) {
+      // Repeated fields
+      lines.push(`    if (m.${fnameSafe}.length > 0) {`)
+
+      if (f.resolvedType && !(f.resolvedType instanceof protobuf.Enum)) {
+        // Repeated message
+        lines.push(`      o.${fname} = m.${fnameSafe}.map(v => ${alias}.toJson(v))`)
+      } else {
+        // Repeated scalar or enum
+        const mapExpr = getJsonValueExpression('v', f, int64Mode, alias, jsonEnumMode)
+        lines.push(`      o.${fname} = m.${fnameSafe}.map(v => ${mapExpr})`)
+      }
+
+      lines.push(`    }`)
+    } else {
+      // Singular fields
+      const defaultCheck = getFieldDefaultCheck(`m.${fnameSafe}`, f, int64Mode)
+      lines.push(`    if (${defaultCheck}) {`)
+
+      if (f.resolvedType && !(f.resolvedType instanceof protobuf.Enum)) {
+        // Message field
+        lines.push(`      o.${fname} = ${alias}.toJson(m.${fnameSafe})`)
+      } else {
+        // Scalar or enum field
+        const valueExpr = getJsonValueExpression(`m.${fnameSafe}`, f, int64Mode, alias, jsonEnumMode)
+        lines.push(`      o.${fname} = ${valueExpr}`)
+      }
+
+      lines.push(`    }`)
+    }
+  }
+
+  // Handle oneof fields
+  for (const g of oneofs) {
+    lines.push(`    if (m.${g.name}) {`)
+    lines.push(`      switch (m.${g.name}.kind) {`)
+    for (const fname of g.names) {
+      const f = msg.fields[fname]
+      const alias = f.resolvedType ? (aliasMap.get((f.resolvedType.fullName||'').replace(/^\./,''))?.local || f.resolvedType.name) : undefined
+      const valueExpr = getJsonValueExpression(`m.${g.name}.${fname}`, f, int64Mode, alias, jsonEnumMode)
+      lines.push(`        case '${fname}': o.${fname} = ${valueExpr}; break`)
+    }
+    lines.push(`      }`)
+    lines.push(`    }`)
+  }
+
+  lines.push(`    return o`)
+  lines.push(`  }`)
+  return lines
+}
+
+/**
+ * Get expression to convert a value to JSON format
+ */
+function getJsonValueExpression(valueRef, field, int64Mode, alias, jsonEnumMode) {
+  if (field.resolvedType && (field.resolvedType instanceof protobuf.Enum)) {
+    // Enum
+    if (jsonEnumMode === 'names') {
+      return `${alias}_JSON_N2S.get(${valueRef} as number) ?? String(${valueRef} as number)`
+    } else {
+      return `${valueRef} as number`
+    }
+  }
+
+  switch (field.type) {
+    case 'bytes':
+      return `util.encodeBase64(${valueRef} as Uint8Array)`
+    case 'int64':
+    case 'uint64':
+    case 'sint64':
+    case 'fixed64':
+    case 'sfixed64':
+      return int64Mode === 'number' ? `${valueRef} as number` : `(${valueRef} as bigint).toString()`
+    default:
+      return valueRef
+  }
+}
+
+/**
+ * Get check expression for non-default value
+ */
+function getFieldDefaultCheck(valueRef, field, int64Mode) {
+  if (field.resolvedType) {
+    return `${valueRef} !== null`
+  }
+
+  const t = typeFor(field, int64Mode)
+  switch (t) {
+    case 'string': return `${valueRef} !== ''`
+    case 'boolean': return `${valueRef} !== false`
+    case 'number': return `${valueRef} !== 0`
+    case 'bigint': return `${valueRef} !== 0n`
+    case 'Uint8Array': return `${valueRef}.length > 0`
+    default: return `${valueRef} !== null`
+  }
+}
+
+/**
+ * Generate fromJson method body for ArkTS compatibility
+ */
+function generateFromJsonMethod(className, fields, oneofs, int64Mode, aliasMap, jsonEnumMode, msg) {
+  const lines = []
+  lines.push(`  static fromJson(j: ${className}JSON): ${className} {`)
+  lines.push(`    const m = new ${className}()`)
+
+  for (const f of fields) {
+    const fname = f.name
+    const fnameSafe = safeIdent(fname)
+    const alias = f.resolvedType ? (aliasMap.get((f.resolvedType.fullName||'').replace(/^\./,''))?.local || f.resolvedType.name) : undefined
+
+    lines.push(`    if (j.${fname} !== undefined) {`)
+
+    if (f.map) {
+      // Map fields: convert from array of {key, value} pairs
+      lines.push(`      for (const entry of j.${fname}) {`)
+
+      if (f.resolvedType && !(f.resolvedType instanceof protobuf.Enum)) {
+        // Message value
+        lines.push(`        m.${fnameSafe}.set(entry.key, ${alias}.fromJson(entry.value))`)
+      } else {
+        // Scalar or enum value
+        const valueExpr = getFromJsonValueExpression('entry.value', f, int64Mode, alias, jsonEnumMode)
+        lines.push(`        m.${fnameSafe}.set(entry.key, ${valueExpr})`)
+      }
+
+      lines.push(`      }`)
+    } else if (f.repeated) {
+      // Repeated fields
+      lines.push(`      for (const item of j.${fname}) {`)
+
+      if (f.resolvedType && !(f.resolvedType instanceof protobuf.Enum)) {
+        // Repeated message
+        lines.push(`        m.${fnameSafe}.push(${alias}.fromJson(item))`)
+      } else {
+        // Repeated scalar or enum
+        const valueExpr = getFromJsonValueExpression('item', f, int64Mode, alias, jsonEnumMode)
+        lines.push(`        m.${fnameSafe}.push(${valueExpr})`)
+      }
+
+      lines.push(`      }`)
+    } else {
+      // Singular fields
+      if (f.resolvedType && !(f.resolvedType instanceof protobuf.Enum)) {
+        // Message field
+        lines.push(`      m.${fnameSafe} = ${alias}.fromJson(j.${fname})`)
+      } else {
+        // Scalar or enum field
+        const valueExpr = getFromJsonValueExpression(`j.${fname}`, f, int64Mode, alias, jsonEnumMode)
+        lines.push(`      m.${fnameSafe} = ${valueExpr}`)
+      }
+    }
+
+    lines.push(`    }`)
+  }
+
+  lines.push(`    return m`)
+  lines.push(`  }`)
+  return lines
+}
+
+/**
+ * Get expression to convert from JSON value
+ */
+function getFromJsonValueExpression(valueRef, field, int64Mode, alias, jsonEnumMode) {
+  if (field.resolvedType && (field.resolvedType instanceof protobuf.Enum)) {
+    // Enum
+    if (jsonEnumMode === 'names') {
+      return `${alias}_JSON_S2N.get(String(${valueRef})) as ${alias}`
+    } else if (jsonEnumMode === 'accept-both') {
+      return `typeof ${valueRef} === 'number' ? ${valueRef} as ${alias} : ${alias}_JSON_S2N.get(String(${valueRef})) as ${alias}`
+    } else {
+      return `Number(${valueRef}) as ${alias}`
+    }
+  }
+
+  switch (field.type) {
+    case 'bytes':
+      return `util.decodeBase64(String(${valueRef}))`
+    case 'int64':
+    case 'uint64':
+    case 'sint64':
+    case 'fixed64':
+    case 'sfixed64':
+      return int64Mode === 'number' ? `Number(${valueRef})` : `BigInt(String(${valueRef}))`
+    case 'string':
+      return `String(${valueRef})`
+    case 'bool':
+      return `Boolean(${valueRef})`
+    case 'double':
+    case 'float':
+    case 'int32':
+    case 'uint32':
+    case 'sint32':
+    case 'fixed32':
+    case 'sfixed32':
+      return `Number(${valueRef})`
+    default:
+      return valueRef
   }
 }
 
@@ -215,7 +572,7 @@ function renderMessage(pkgDir, pkgName, msg, int64Mode, packedOn, docsOn, omitDe
   const currMsgDir = path.join(pkgDir, 'messages')
   const rtRelRaw = path.relative(currMsgDir, path.join(opts.out, opts.runtimeDir)).replace(/\\/g,'/')
   const rtRel = rtRelRaw.startsWith('.') ? rtRelRaw : './' + rtRelRaw
-  const imports = ["import { Writer, Reader" + (jsonOn ? ", util" : "") + ` } from '${rtRel}'`]
+  const imports = ["import { Message, Visitor, Reader, Writer, BinaryEncodingVisitor" + (jsonOn ? ", util" : "") + ` } from '${rtRel}'`]
   const aliasMap = new Map()
   const usedNames = new Map() // name -> fullName
   const depList = []
@@ -235,15 +592,31 @@ function renderMessage(pkgDir, pkgName, msg, int64Mode, packedOn, docsOn, omitDe
     if (usedNames.has(local) && usedNames.get(local) !== full) local = `${local}_${depPkg}`
     usedNames.set(local, full)
     aliasMap.set(full, { local, base: f.resolvedType.name, rel, isEnum })
-    depList.push({ local, base: f.resolvedType.name, rel })
+    depList.push({ local, base: f.resolvedType.name, rel, isEnum })
   }
   const lines = []
   lines.push(...imports)
   if (depList.length) {
     depList.sort((a,b)=> a.local.localeCompare(b.local) || a.rel.localeCompare(b.rel))
     for (const d of depList) {
-      if (d.local === d.base) lines.push(`import { ${d.base} } from '${d.rel}'`)
-      else lines.push(`import { ${d.base} as ${d.local} } from '${d.rel}'`)
+      if (jsonOn) {
+        if (d.local === d.base) {
+          if (d.isEnum) {
+            lines.push(`import { ${d.base} } from '${d.rel}'`)
+          } else {
+            lines.push(`import { ${d.base}, ${d.base}JSON } from '${d.rel}'`)
+          }
+        } else {
+          if (d.isEnum) {
+            lines.push(`import { ${d.base} as ${d.local} } from '${d.rel}'`)
+          } else {
+            lines.push(`import { ${d.base} as ${d.local}, ${d.base}JSON as ${d.local}JSON } from '${d.rel}'`)
+          }
+        }
+      } else {
+        if (d.local === d.base) lines.push(`import { ${d.base} } from '${d.rel}'`)
+        else lines.push(`import { ${d.base} as ${d.local} } from '${d.rel}'`)
+      }
     }
   }
   if (jsonOn && jsonEnumMode === 'names') {
@@ -268,22 +641,50 @@ function renderMessage(pkgDir, pkgName, msg, int64Mode, packedOn, docsOn, omitDe
     if (mc) lines.push(...formatDoc(mc))
   }
   if (opts.concurrent === 'sendable') lines.push('@Sendable')
-  // init interface to avoid inline object literal types in signatures
-  const initFields = fields.map(f => `${safeIdent(f.name)}${f.optional ? '?' : ''}: ${f.map ? `Map<${mapKeyType(f, int64Mode)}, ${f.resolvedType ? (aliasMap.get((f.resolvedType.fullName||'').replace(/^\./,''))?.local || f.resolvedType.name) : typeFor(f, int64Mode)}>` : (f.repeated ? `Array<${f.resolvedType ? (aliasMap.get((f.resolvedType.fullName||'').replace(/^\./,''))?.local || f.resolvedType.name) : typeFor(f, int64Mode)}>` : (f.resolvedType ? (aliasMap.get((f.resolvedType.fullName||'').replace(/^\./,''))?.local || f.resolvedType.name) : typeFor(f, int64Mode)))}`).join('; ')
-  const oneofInit = oneofs.length ? ('; ' + oneofs.map(g => `${g.name}?: object`).join('; ')) : ''
-  lines.push(`export interface ${className}Init { ${initFields}${oneofInit} }`)
-  lines.push(`export class ${className} {`)
+
+  // Generate JSON interface if JSON is enabled
+  if (jsonOn) {
+    const jsonInterfaceLines = generateJsonInterface(className, fields, oneofs, int64Mode, aliasMap)
+    lines.push(...jsonInterfaceLines)
+    lines.push('')
+  }
+
+  // Generate CreateInput interface for create() method to avoid object literal types
+  const createInterfaceLines = generateCreateInterface(className, fields, oneofs, int64Mode, aliasMap)
+  lines.push(...createInterfaceLines)
+  lines.push('')
+
+  // No longer generate *Init interface - use Partial<T> instead
+  lines.push(`export class ${className} extends Message {`)
+  // Add $typeName for reflection
+  lines.push(`  readonly $typeName: string = '${fullName}'`)
+  lines.push(`  static readonly typeName: string = '${fullName}'`)
+  lines.push('')
   const localType = (ff) => ff.resolvedType ? (aliasMap.get((ff.resolvedType.fullName||'').replace(/^\./,''))?.local || ff.resolvedType.name) : typeFor(ff, int64Mode)
+  // Helper to get default value for field initialization
+  const getFieldDefault = (f) => {
+    if (f.map) return `new Map()`
+    if (f.repeated) return `[]`
+    const t = localType(f)
+    if (f.resolvedType) return 'null'  // Messages/enums default to null
+    switch (t) {
+      case 'string': return `''`
+      case 'boolean': return 'false'
+      case 'number': return '0'
+      case 'bigint': return '0n'
+      case 'Uint8Array': return 'new Uint8Array(0)'
+      default: return 'null'
+    }
+  }
   for (const f of fields) {
     const t = localType(f)
-    const opt = f.optional ? ' | undefined' : ''
-    const base = f.map ? `Map<${mapKeyType(f, int64Mode)}, ${localType(f)}>` : (f.repeated ? `Array<${t}>` : t)
+    const base = f.map ? `Map<${mapKeyType(f, int64Mode)}, ${localType(f)}>` : (f.repeated ? `Array<${t}>` : (f.resolvedType ? `${t} | null` : t))
     const fnameSafe = safeIdent(f.name)
     if (docsOn) {
       const fc = commentOf ? commentOf(`${fullName}#${f.name}`) : (f.comment || (msg.comments && msg.comments[f.name]))
       if (fc) lines.push(...formatDoc(fc).map(s => '  ' + s))
     }
-    lines.push(`  ${fnameSafe}: ${base}${opt}`)
+    lines.push(`  ${fnameSafe}: ${base} = ${getFieldDefault(f)}`)
   }
   for (const g of oneofs) {
     const union = g.names.map(n => { const f = msg.fields[n]; return `{ kind: '${n}', ${n}: ${localType(f)} }` }).join(' | ')
@@ -291,232 +692,380 @@ function renderMessage(pkgDir, pkgName, msg, int64Mode, packedOn, docsOn, omitDe
       const oc = commentOf ? commentOf(`${fullName}#oneof:${g.name}`) : (oneofsWithComments.find(x => x.name === g.name)?.comment)
       if (oc) lines.push(...formatDoc(oc).map(s => '  ' + s))
     }
-    lines.push(`  ${g.name}: (${union}) | undefined`)
+    lines.push(`  ${g.name}: (${union}) | undefined = undefined`)
   }
-  const oneofCtor = oneofs.map(g => {
-    const union = g.names.map(n => { const f = msg.fields[n]; return `{ kind: '${n}', ${n}: ${localType(f)} }` }).join(' | ')
-    return `${g.name}?: (${union})`
-  }).join('; ')
-  lines.push(`  constructor(init: ${className}Init) {`)
-  for (const f of fields) {
-    const fnameSafe = safeIdent(f.name)
-    lines.push(`    this.${fnameSafe} = init.${fnameSafe}`)
-  }
-  for (const g of oneofs) { lines.push(`    this.${g.name} = init.${g.name}`) }
+  lines.push('')
+  // Simple constructor that calls super()
+  lines.push(`  constructor() {`)
+  lines.push(`    super()`)
   lines.push('  }')
-  lines.push(`  static create(p: ${className}Init): ${className} { return new ${className}(p) }`)
-  lines.push('  static encode(m: ' + className + ', w: Writer): Writer {')
+  lines.push('')
+  lines.push(`  clone(): ${className} {`)
+  lines.push(`    const clone = new ${className}()`)
+  lines.push(`    clone.mergeFrom(this)`)
+  lines.push(`    return clone`)
+  lines.push(`  }`)
+  lines.push('')
+  // static create() method
+  // Use the generated CreateInput interface instead of inline object literal
+  const createParamType = (fields.length > 0 || oneofs.length > 0) ? `${className}CreateInput` : 'Record<string, never>'
+
+  lines.push(`  static create(init?: ${createParamType}): ${className} {`)
+  lines.push(`    const msg = new ${className}()`)
+  lines.push(`    if (init) {`)
   for (const f of fields) {
-    const no = f.id
     const fnameSafe = safeIdent(f.name)
-    if (f.map) {
-      lines.push(`    if (m.${fnameSafe}) {`)
-      lines.push(`      for (const [k,v] of m.${fnameSafe}.entries()) {`)
-      lines.push(`      w.uint32(${(no << 3) | 2})`)
-      lines.push('      const cw = w.fork()')
-      lines.push(...renderWriteMapKey(f, int64Mode, 'k').map(s => '      ' + s))
-      if (f.resolvedType && !(f.resolvedType instanceof protobuf.Enum)) {
-        const alias = aliasMap.get((f.resolvedType.fullName||'').replace(/^\./,''))?.local || f.resolvedType.name
-        lines.push('      cw.uint32((2 << 3) | 2)')
-        lines.push(`      { const iw = cw.fork(); ${alias}.encode(v, iw); cw.ldelim(iw) }`)
-      } else {
-        lines.push(...renderWriteMapValue(f, int64Mode, 'v').map(s => '      ' + s))
-      }
-      lines.push('      w.ldelim(cw)')
-      lines.push('      }')
-      lines.push('    }')
+    if (f.map || f.repeated) {
+      lines.push(`      if (init.${fnameSafe} !== undefined) msg.${fnameSafe} = init.${fnameSafe}`)
+    } else if (f.resolvedType && !(f.resolvedType instanceof protobuf.Enum)) {
+      const alias = aliasMap.get((f.resolvedType.fullName||'').replace(/^\./,''))?.local || f.resolvedType.name
+      lines.push(`      if (init.${fnameSafe} !== undefined) {`)
+      lines.push(`        msg.${fnameSafe} = init.${fnameSafe} instanceof ${alias}`)
+      lines.push(`          ? init.${fnameSafe}`)
+      lines.push(`          : ${alias}.create(init.${fnameSafe})`)
+      lines.push(`      }`)
     } else {
-      const tag = (no << 3) | wireTypeFor(f)
-      if (f.repeated) {
-        if (packedOn && isPackable(f)) {
-          lines.push(`    if (m.${fnameSafe} && m.${fnameSafe}.length > 0) {`)
-          lines.push(`      w.uint32(${(no << 3) | 2})`)
-          lines.push('      const cw = w.fork()')
-          lines.push(`      for (const v of m.${fnameSafe}) {`)
-          if (f.resolvedType && !(f.resolvedType instanceof protobuf.Enum)) {
-            const alias = aliasMap.get((f.resolvedType.fullName||'').replace(/^\./,''))?.local || f.resolvedType.name
-            lines.push(`        { const iw = cw.fork(); ${alias}.encode(v, iw); cw.ldelim(iw) }`)
-          } else {
-            lines.push(renderWriteField(f, int64Mode, 'v', 'cw').map(s => '        ' + s).join('\n'))
-          }
-          lines.push('      }')
-          lines.push('      w.ldelim(cw)')
-          lines.push('    }')
-        } else {
-          lines.push(`    if (m.${fnameSafe}) {`)
-          lines.push(`      for (const v of m.${fnameSafe}) {`)
-          lines.push(`        w.uint32(${tag})`)
-          if (f.resolvedType && !(f.resolvedType instanceof protobuf.Enum)) {
-            const alias = aliasMap.get((f.resolvedType.fullName||'').replace(/^\./,''))?.local || f.resolvedType.name
-            lines.push(`        { const iw = w.fork(); ${alias}.encode(v, iw); w.ldelim(iw) }`)
-          } else {
-            lines.push(renderWriteField(f, int64Mode, 'v', 'w').map(s => '        ' + s).join('\n'))
-          }
-          lines.push('      }')
-          lines.push('    }')
-        }
-      } else {
-        if (f.optional) {
-          lines.push(`    if (m.${fnameSafe} !== undefined) {`)
-          lines.push(`      w.uint32(${tag})`)
-          if (f.resolvedType && !(f.resolvedType instanceof protobuf.Enum)) {
-            const alias = aliasMap.get((f.resolvedType.fullName||'').replace(/^\./,''))?.local || f.resolvedType.name
-            lines.push(`      { const iw = w.fork(); ${alias}.encode(m.${fnameSafe}, iw); w.ldelim(iw) }`)
-          } else {
-            lines.push(...renderWriteField(f, int64Mode, `m.${fnameSafe}`, 'w').map(s => '      ' + s))
-          }
-          lines.push('    }')
-        } else {
-          const defChk = defaultCheckExpr(f, int64Mode, `m.${fnameSafe}`)
-          if (omitDefaultsOn && defChk) {
-            lines.push(`    if (m.${fnameSafe} !== undefined && !(${defChk})) {`)
-            lines.push(`      w.uint32(${tag})`)
-            if (f.resolvedType && !(f.resolvedType instanceof protobuf.Enum)) {
-              const alias = aliasMap.get((f.resolvedType.fullName||'').replace(/^\./,''))?.local || f.resolvedType.name
-              lines.push(`      { const iw = w.fork(); ${alias}.encode(m.${fnameSafe}, iw); w.ldelim(iw) }`)
-            } else {
-              lines.push(...renderWriteField(f, int64Mode, `m.${fnameSafe}`, 'w').map(s => '      ' + s))
-            }
-            lines.push('    }')
-          } else {
-            lines.push(`    w.uint32(${tag})`)
-            if (f.resolvedType && !(f.resolvedType instanceof protobuf.Enum)) {
-              const alias = aliasMap.get((f.resolvedType.fullName||'').replace(/^\./,''))?.local || f.resolvedType.name
-              lines.push(`    { const iw = w.fork(); ${alias}.encode(m.${fnameSafe}, iw); w.ldelim(iw) }`)
-            } else {
-              lines.push(...renderWriteField(f, int64Mode, `m.${fnameSafe}`, 'w').map(s => '    ' + s))
-            }
-          }
-        }
-      }
+      lines.push(`      if (init.${fnameSafe} !== undefined) msg.${fnameSafe} = init.${fnameSafe}`)
     }
   }
   for (const g of oneofs) {
-    lines.push(`    if (m.${g.name}) {`)
-    lines.push(`      switch (m.${g.name}.kind) {`)
+    lines.push(`      if (init.${g.name} !== undefined) msg.${g.name} = init.${g.name}`)
+  }
+  lines.push(`    }`)
+  lines.push(`    return msg`)
+  lines.push(`  }`)
+  lines.push('')
+  // Helper to get visitor method name
+  const getVisitorMethod = (f) => {
+    const prefix = f.map ? 'visitMap' : (f.repeated ? 'visitRepeated' : 'visit')
+    if (f.map) {
+      const kt = mapKeyType(f, int64Mode)
+      const keyPart = kt === 'string' ? 'String' : (kt === 'number' ? 'Int32' : 'Int64')
+      if (f.resolvedType) {
+        if (f.resolvedType instanceof protobuf.Enum) {
+          return `${prefix}${keyPart}Int32`
+        } else {
+          return `${prefix}${keyPart}Message`
+        }
+      }
+      const vt = typeFor(f, int64Mode)
+      const valPart = vt === 'string' ? 'String' : (vt === 'number' ? 'Int32' : (vt === 'bigint' ? 'Int64' : (vt === 'boolean' ? 'Bool' : (vt === 'Uint8Array' ? 'Bytes' : 'Int32'))))
+      return `${prefix}${keyPart}${valPart}`
+    }
+    if (f.resolvedType) {
+      if (f.resolvedType instanceof protobuf.Enum) {
+        return `${prefix}Int32`
+      } else {
+        return `${prefix}Message`
+      }
+    }
+    const t = typeFor(f, int64Mode)
+    switch (t) {
+      case 'string': return `${prefix}String`
+      case 'number': {
+        if (['int32','uint32','sint32','fixed32','sfixed32'].includes(f.type)) return `${prefix}Int32`
+        if (['float'].includes(f.type)) return `${prefix}Float`
+        if (['double'].includes(f.type)) return `${prefix}Double`
+        return `${prefix}Int32`
+      }
+      case 'bigint': return `${prefix}Int64`
+      case 'boolean': return `${prefix}Bool`
+      case 'Uint8Array': return `${prefix}Bytes`
+      default: return `${prefix}Int32`
+    }
+  }
+  // traverse() method - the core Visitor pattern implementation
+  lines.push(`  traverse(v: Visitor): void {`)
+  for (const f of fields) {
+    const fnameSafe = safeIdent(f.name)
+    const fieldNum = f.id
+    const visitorMethod = getVisitorMethod(f)
+    if (f.map) {
+      lines.push(`    if (this.${fnameSafe}.size > 0) {`)
+      lines.push(`      v.${visitorMethod}(this.${fnameSafe}, ${fieldNum})`)
+      lines.push(`    }`)
+    } else if (f.repeated) {
+      lines.push(`    if (this.${fnameSafe}.length > 0) {`)
+      lines.push(`      v.${visitorMethod}(this.${fnameSafe}, ${fieldNum})`)
+      lines.push(`    }`)
+    } else {
+      const defVal = getFieldDefault(f)
+      let condition
+      if (f.resolvedType) {
+        condition = `this.${fnameSafe} !== null`
+      } else {
+        const t = typeFor(f, int64Mode)
+        switch (t) {
+          case 'string': condition = `this.${fnameSafe} !== ''`; break
+          case 'number': condition = `this.${fnameSafe} !== 0`; break
+          case 'bigint': condition = `this.${fnameSafe} !== 0n`; break
+          case 'boolean': condition = `this.${fnameSafe} !== false`; break
+          case 'Uint8Array': condition = `this.${fnameSafe}.length > 0`; break
+          default: condition = `this.${fnameSafe} !== null`
+        }
+      }
+      lines.push(`    if (${condition}) {`)
+      lines.push(`      v.${visitorMethod}(this.${fnameSafe}, ${fieldNum})`)
+      lines.push(`    }`)
+    }
+  }
+  // Handle oneofs
+  for (const g of oneofs) {
+    lines.push(`    if (this.${g.name} !== undefined) {`)
+    lines.push(`      switch (this.${g.name}.kind) {`)
     for (const n of g.names) {
       const f = msg.fields[n]
-      const no = f.id
-      const tag = (no << 3) | wireTypeFor(f)
-      lines.push(`        case '${n}': {`)
-      lines.push(`          w.uint32(${tag})`)
-      if (f.resolvedType && !(f.resolvedType instanceof protobuf.Enum)) {
-        const alias = aliasMap.get((f.resolvedType.fullName||'').replace(/^\./,''))?.local || f.resolvedType.name
-        lines.push(`          { const iw = w.fork(); ${alias}.encode(m.${g.name}.${n}, iw); w.ldelim(iw) }`)
-      } else {
-        lines.push(...renderWriteField(f, int64Mode, `m.${g.name}.${n}`, 'w').map(s => '          ' + s))
-      }
-      lines.push('          break')
-      lines.push('        }')
+      const visitorMethod = getVisitorMethod(f)
+      lines.push(`        case '${n}':`)
+      lines.push(`          v.${visitorMethod}(this.${g.name}.${n}, ${f.id})`)
+      lines.push(`          break`)
     }
-    lines.push('      }')
-    lines.push('    }')
+    lines.push(`      }`)
+    lines.push(`    }`)
   }
-  lines.push('    return w')
-  lines.push('  }')
-  lines.push('  static decode(r: Reader, len?: number): ' + className + ' {')
-  lines.push('    const endPos = len === undefined ? r.len : r.pos + len')
-  for (const f of fields) {
-    const t = localType(f)
-    const base = f.map ? `new Map<${mapKeyType(f, int64Mode)}, ${localType(f)}>()` : (f.repeated ? `new Array<${t}>()` : (f.optional ? 'undefined' : (t === 'string' ? `''` : t === 'boolean' ? 'false' : t === 'number' ? '0' : t === 'Uint8Array' ? 'new Uint8Array(0)' : t === 'bigint' ? '0n' : 'undefined')))
-    const fnameSafe = safeIdent(f.name)
-    lines.push(`    let ${fnameSafe}: ${f.map ? `Map<${mapKeyType(f, int64Mode)}, ${localType(f)}>` : (f.repeated ? `Array<${t}>` : t + (f.optional ? ' | undefined' : ''))} = ${base}`)
-  }
-  for (const g of oneofs) {
-    const union = g.names.map(n => { const f = msg.fields[n]; return `{ kind: '${n}', ${n}: ${typeFor(f, int64Mode)} }` }).join(' | ')
-    lines.push(`    let ${g.name}: (${union}) | undefined = undefined`)
-  }
-  lines.push('    while (r.pos < endPos) {')
-  lines.push('      const fieldTag = r.uint32()')
-  lines.push('      switch (fieldTag >>> 3) {')
+  lines.push(`  }`)
+  lines.push('')
+  // decodeFrom() method - reads from Reader and updates this message
+  lines.push(`  decodeFrom(r: Reader, len?: number): void {`)
+  lines.push(`    const endPos = len === undefined ? r.len : r.pos + len`)
+  lines.push('')
+  lines.push(`    while (r.pos < endPos) {`)
+  lines.push(`      const tag = r.uint32()`)
+  lines.push(`      const fieldNum = tag >>> 3`)
+  lines.push('')
+  lines.push(`      switch (fieldNum) {`)
   for (const f of fields) {
     const no = f.id
     const fnameSafe = safeIdent(f.name)
-    lines.push('        case ' + no + ': {')
+    lines.push(`        case ${no}: {`)
     if (f.map) {
       const alias = f.resolvedType ? (aliasMap.get((f.resolvedType.fullName||'').replace(/^\./,''))?.local || f.resolvedType.name) : undefined
-      lines.push(...renderReadMapField(f, int64Mode, fnameSafe, alias).map(s => '          ' + s))
-    } else if (f.repeated && isPackable(f)) {
-      lines.push('          if ((fieldTag & 7) === 2) {')
-      lines.push('            const l = r.uint32()')
-      lines.push('            const end2 = r.pos + l')
-      lines.push('            ' + `${fnameSafe} = ${fnameSafe} ?? []`)
-      const rm = readerMethodName(f, int64Mode)
-      lines.push('            while (r.pos < end2) {')
-      if (['sint64','fixed64','sfixed64'].includes(f.type)) {
-        lines.push(int64Mode === 'number'
-          ? `              ${fnameSafe}.push(Number(r.${f.type}()))`
-          : `              ${fnameSafe}.push(r.${f.type}())`)
+      const kt = mapKeyType(f, int64Mode)
+      const vt = localType(f)
+      lines.push(`          {`)
+      lines.push(`            const l = r.uint32()`)
+      lines.push(`            const end2 = r.pos + l`)
+      lines.push(`            let k: ${kt}`)
+      lines.push(`            let v: ${vt}`)
+      lines.push(`            while (r.pos < end2) {`)
+      lines.push(`              const tt = r.uint32()`)
+      lines.push(`              switch (tt >>> 3) {`)
+      lines.push(`                case 1: {`)
+      switch (f.keyType) {
+        case 'string': lines.push(`                  k = r.string()`); break
+        case 'bool': lines.push(`                  k = r.bool()`); break
+        case 'int32':
+        case 'uint32': lines.push(`                  k = r.int32()`); break
+        case 'sint32': lines.push(`                  k = r.sint32()`); break
+        case 'fixed32': lines.push(`                  k = r.fixed32()`); break
+        case 'sfixed32': lines.push(`                  k = r.sfixed32()`); break
+        case 'int64':
+        case 'uint64': lines.push(int64Mode === 'number' ? `                  k = r.int64Number()` : `                  k = r.int64()`); break
+        case 'sint64': lines.push(int64Mode === 'number' ? `                  k = Number(r.sint64())` : `                  k = r.sint64()`); break
+        case 'fixed64': lines.push(int64Mode === 'number' ? `                  k = Number(r.fixed64())` : `                  k = r.fixed64()`); break
+        case 'sfixed64': lines.push(int64Mode === 'number' ? `                  k = Number(r.sfixed64())` : `                  k = r.sfixed64()`); break
+        default: lines.push(`                  k = r.int32()`); break
+      }
+      lines.push(`                  break`)
+      lines.push(`                }`)
+      lines.push(`                case 2: {`)
+      if (f.resolvedType && !(f.resolvedType instanceof protobuf.Enum)) {
+        lines.push(`                  const msgLen = r.uint32()`)
+        lines.push(`                  v = new ${alias}()`)
+        lines.push(`                  v.decodeFrom(r, msgLen)`)
       } else {
-        lines.push(`              ${fnameSafe}.push(r.${rm}())`)
+        switch (f.type) {
+          case 'string': lines.push(`                  v = r.string()`); break
+          case 'bytes': lines.push(`                  v = r.bytes()`); break
+          case 'bool': lines.push(`                  v = r.bool()`); break
+          case 'int32':
+          case 'uint32': lines.push(`                  v = r.int32()`); break
+          case 'sint32': lines.push(`                  v = r.sint32()`); break
+          case 'fixed32': lines.push(`                  v = r.fixed32()`); break
+          case 'sfixed32': lines.push(`                  v = r.sfixed32()`); break
+          case 'int64': lines.push(int64Mode === 'number' ? `                  v = r.int64Number()` : `                  v = r.int64()`); break
+          case 'uint64': lines.push(int64Mode === 'number' ? `                  v = r.uint64Number()` : `                  v = r.uint64()`); break
+          case 'sint64': lines.push(int64Mode === 'number' ? `                  v = Number(r.sint64())` : `                  v = r.sint64()`); break
+          case 'fixed64': lines.push(int64Mode === 'number' ? `                  v = Number(r.fixed64())` : `                  v = r.fixed64()`); break
+          case 'sfixed64': lines.push(int64Mode === 'number' ? `                  v = Number(r.sfixed64())` : `                  v = r.sfixed64()`); break
+          case 'float': lines.push(`                  v = r.float()`); break
+          case 'double': lines.push(`                  v = r.double()`); break
+          default: lines.push(`                  v = r.int32()`); break
+        }
       }
-      lines.push('            }')
-      lines.push('          } else {')
-      {
-        const alias = f.resolvedType ? (aliasMap.get((f.resolvedType.fullName||'').replace(/^\./,''))?.local || f.resolvedType.name) : undefined
-        lines.push(...renderReadField(f, int64Mode, fnameSafe, alias).map(s => '            ' + s))
+      lines.push(`                  break`)
+      lines.push(`                }`)
+      lines.push(`                default: r.skipType(tt & 7)`)
+      lines.push(`              }`)
+      lines.push(`            }`)
+      lines.push(`            this.${fnameSafe}.set(k as ${kt}, v as ${vt})`)
+      lines.push(`          }`)
+    } else if (f.repeated) {
+      if (isPackable(f)) {
+        const rm = readerMethodName(f, int64Mode)
+        lines.push(`          if ((tag & 7) === 2) {`)
+        lines.push(`            const l = r.uint32()`)
+        lines.push(`            const end2 = r.pos + l`)
+        lines.push(`            while (r.pos < end2) {`)
+        if (['sint64','fixed64','sfixed64'].includes(f.type)) {
+          lines.push(int64Mode === 'number'
+            ? `              this.${fnameSafe}.push(Number(r.${f.type}()))`
+            : `              this.${fnameSafe}.push(r.${f.type}())`)
+        } else {
+          lines.push(`              this.${fnameSafe}.push(r.${rm}())`)
+        }
+        lines.push(`            }`)
+        lines.push(`          } else {`)
       }
-      lines.push('          }')
+      if (f.resolvedType && !(f.resolvedType instanceof protobuf.Enum)) {
+        const alias = aliasMap.get((f.resolvedType.fullName||'').replace(/^\./,''))?.local || f.resolvedType.name
+        lines.push(isPackable(f) ? `            const msgLen = r.uint32()` : `          const msgLen = r.uint32()`)
+        lines.push(isPackable(f) ? `            const msg = new ${alias}()` : `          const msg = new ${alias}()`)
+        lines.push(isPackable(f) ? `            msg.decodeFrom(r, msgLen)` : `          msg.decodeFrom(r, msgLen)`)
+        lines.push(isPackable(f) ? `            this.${fnameSafe}.push(msg)` : `          this.${fnameSafe}.push(msg)`)
+      } else {
+        const rm = readerMethodName(f, int64Mode)
+        if (['sint64','fixed64','sfixed64'].includes(f.type)) {
+          lines.push(int64Mode === 'number'
+            ? (isPackable(f) ? `            this.${fnameSafe}.push(Number(r.${f.type}()))` : `          this.${fnameSafe}.push(Number(r.${f.type}()))`)
+            : (isPackable(f) ? `            this.${fnameSafe}.push(r.${f.type}())` : `          this.${fnameSafe}.push(r.${f.type}())`))
+        } else {
+          lines.push(isPackable(f) ? `            this.${fnameSafe}.push(r.${rm}())` : `          this.${fnameSafe}.push(r.${rm}())`)
+        }
+      }
+      if (isPackable(f)) lines.push(`          }`)
     } else {
-      {
-        const alias = f.resolvedType ? (aliasMap.get((f.resolvedType.fullName||'').replace(/^\./,''))?.local || f.resolvedType.name) : undefined
-        lines.push(...renderReadField(f, int64Mode, fnameSafe, alias).map(s => '          ' + s))
+      if (f.resolvedType && !(f.resolvedType instanceof protobuf.Enum)) {
+        const alias = aliasMap.get((f.resolvedType.fullName||'').replace(/^\./,''))?.local || f.resolvedType.name
+        lines.push(`          {`)
+        lines.push(`            const msgLen = r.uint32()`)
+        lines.push(`            this.${fnameSafe} = new ${alias}()`)
+        lines.push(`            this.${fnameSafe}.decodeFrom(r, msgLen)`)
+        lines.push(`          }`)
+      } else {
+        const rm = readerMethodName(f, int64Mode)
+        if (['sint64','fixed64','sfixed64'].includes(f.type)) {
+          lines.push(int64Mode === 'number'
+            ? `          this.${fnameSafe} = Number(r.${f.type}())`
+            : `          this.${fnameSafe} = r.${f.type}()`)
+        } else {
+          lines.push(`          this.${fnameSafe} = r.${rm}()`)
+        }
       }
     }
-    if (f.partOf) lines.push(`          ${f.partOf.name} = { kind: '${f.name}', ${f.name}: ${fnameSafe} }`)
-    lines.push('          break')
-    lines.push('        }')
+    if (f.partOf) {
+      lines.push(`          this.${f.partOf.name} = { kind: '${f.name}', ${f.name}: this.${fnameSafe} }`)
+    }
+    lines.push(`          break`)
+    lines.push(`        }`)
   }
-  lines.push('        default: r.skipType(fieldTag & 7)')
-  lines.push('      }')
-  lines.push('    }')
-  lines.push('    return new ' + className + '(' + '{ ' + fields.map(f => `${safeIdent(f.name)}: ${safeIdent(f.name)}`).concat(oneofs.map(g => `${g.name}: ${g.name}`)).join(', ') + ' }' + ')')
-  lines.push('  }')
-  lines.push('  static toBinary(m: ' + className + '): Uint8Array { const w = new Writer(); ' + className + '.encode(m, w); return w.finish() }')
-  lines.push('  static fromBinary(b: Uint8Array): ' + className + ' { return ' + className + '.decode(new Reader(b)) }')
-  lines.push('  static verify(o: object): string | null {')
-  lines.push('    const v: Record<string, string | number | boolean | bigint | Uint8Array | object | Array<string | number | boolean | bigint | Uint8Array | object>> = o as Record<string, string | number | boolean | bigint | Uint8Array | object | Array<string | number | boolean | bigint | Uint8Array | object>>')
+  lines.push(`        default: {`)
+  lines.push(`          const wireType = tag & 7`)
+  lines.push(`          const start = r.pos`)
+  lines.push(`          r.skipType(wireType)`)
+  lines.push(`          this.unknownFields.append(r.view(start, r.pos))`)
+  lines.push(`        }`)
+  lines.push(`      }`)
+  lines.push(`    }`)
+  lines.push(`  }`)
+  lines.push('')
+  lines.push(`  static encode(m: ${className}, w: Writer): void {`)
+  lines.push(`    const v = new BinaryEncodingVisitor(w)`)
+  lines.push(`    m.traverse(v)`)
+  lines.push(`  }`)
+  lines.push('')
+  lines.push(`  static decode(r: Reader): ${className} {`)
+  lines.push(`    const m = new ${className}()`)
+  lines.push(`    m.decodeFrom(r)`)
+  lines.push(`    return m`)
+  lines.push(`  }`)
+  lines.push('')
+  // static fromBinary() - typed wrapper
+  lines.push(`  static fromBinary(data: Uint8Array): ${className} {`)
+  lines.push(`    try {`)
+  lines.push(`      return new ${className}().fromBinary(data) as ${className}`)
+  lines.push(`    } catch (e) {`)
+  lines.push(`      throw new Error(\`Failed to parse ${className} from binary: \${e}\`)`)
+  lines.push(`    }`)
+  lines.push(`  }`)
+  lines.push('')
+  // validate() - instance method for field validation
+  lines.push(`  validate(): string | null {`)
+  // Only validate nested messages (not scalar fields)
   for (const f of fields) {
-    const t = f.resolvedType ? (aliasMap.get((f.resolvedType.fullName||'').replace(/^\./,''))?.local || f.resolvedType.name) : typeFor(f, int64Mode)
-    if (f.required) {
-      lines.push(`    if (v[${JSON.stringify(f.name)}] === undefined) return 'required ${f.name} missing'`)
-    }
-    if (f.repeated) {
-      lines.push(`    if (v[${JSON.stringify(f.name)}] !== undefined && !Array.isArray(v[${JSON.stringify(f.name)}])) return '${f.name}: array expected'`)
-    } else if (f.map) {
-      lines.push(`    if (v[${JSON.stringify(f.name)}] !== undefined && !(v[${JSON.stringify(f.name)}] instanceof Map)) return '${f.name}: Map expected'`)
-    } else {
-      switch (t) {
-        case 'string':
-          lines.push(`    if (v[${JSON.stringify(f.name)}] !== undefined && typeof v[${JSON.stringify(f.name)}] !== 'string') return '${f.name}: string expected'`)
-          break
-        case 'boolean':
-          lines.push(`    if (v[${JSON.stringify(f.name)}] !== undefined && typeof v[${JSON.stringify(f.name)}] !== 'boolean') return '${f.name}: boolean expected'`)
-          break
-        case 'number':
-          lines.push(`    if (v[${JSON.stringify(f.name)}] !== undefined && typeof v[${JSON.stringify(f.name)}] !== 'number') return '${f.name}: number expected'`)
-          break
-        case 'bigint':
-          lines.push(`    if (v[${JSON.stringify(f.name)}] !== undefined && typeof v[${JSON.stringify(f.name)}] !== 'bigint') return '${f.name}: bigint expected'`)
-          break
-        case 'Uint8Array':
-          lines.push(`    if (v[${JSON.stringify(f.name)}] !== undefined && !(v[${JSON.stringify(f.name)}] instanceof Uint8Array)) return '${f.name}: bytes expected'`)
-          break
-        default:
-          if (f.resolvedType) {
-            if (f.resolvedType instanceof protobuf.Enum) {
-              const allowed = Object.values(f.resolvedType.values)
-              lines.push(`    if (v[${JSON.stringify(f.name)}] !== undefined && ![${allowed.join(',')}].includes(Number(v[${JSON.stringify(f.name)}]))) return '${f.name}: enum value out of range'`)
-            } else {
-              const alias = aliasMap.get((f.resolvedType.fullName||'').replace(/^\./,''))?.local || f.resolvedType.name
-              lines.push(`    { const e = ${alias}.verify(v[${JSON.stringify(f.name)}] as object); if (e) return '${f.name}: ' + e }`)
-            }
-          }
+    if (f.resolvedType && !(f.resolvedType instanceof protobuf.Enum)) {
+      const alias = aliasMap.get((f.resolvedType.fullName||'').replace(/^\./,''))?.local || f.resolvedType.name
+      const fnameSafe = safeIdent(f.name)
+      if (f.repeated) {
+        lines.push(`    for (const item of this.${fnameSafe}) {`)
+        lines.push(`      const err = item.validate()`)
+        lines.push(`      if (err !== null) return '${f.name}: ' + err`)
+        lines.push(`    }`)
+      } else if (f.map) {
+        lines.push(`    for (const [k, v] of this.${fnameSafe}.entries()) {`)
+        lines.push(`      const err = v.validate()`)
+        lines.push(`      if (err !== null) return '${f.name}[' + String(k) + ']: ' + err`)
+        lines.push(`    }`)
+      } else {
+        lines.push(`    if (this.${fnameSafe} !== null) {`)
+        lines.push(`      const err = this.${fnameSafe}.validate()`)
+        lines.push(`      if (err !== null) return '${f.name}: ' + err`)
+        lines.push(`    }`)
       }
     }
   }
-  lines.push('    return null')
-  lines.push('  }')
+  lines.push(`    return null`)
+  lines.push(`  }`)
+  lines.push('')
+  // clear() - reset all fields to default values
+  lines.push(`  clear(): ${className} {`)
+  for (const f of fields) {
+    const fnameSafe = safeIdent(f.name)
+    lines.push(`    this.${fnameSafe} = ${getFieldDefault(f)}`)
+  }
+  for (const g of oneofs) {
+    lines.push(`    this.${g.name} = undefined`)
+  }
+  lines.push(`    this.unknownFields.clear()`)
+  lines.push(`    return this`)
+  lines.push(`  }`)
+  lines.push('')
+  // isEmpty() - check if all fields are at default values
+  lines.push(`  isEmpty(): boolean {`)
+  const checks = []
+  for (const f of fields) {
+    const fnameSafe = safeIdent(f.name)
+    if (f.map) {
+      checks.push(`this.${fnameSafe}.size === 0`)
+    } else if (f.repeated) {
+      checks.push(`this.${fnameSafe}.length === 0`)
+    } else if (f.resolvedType) {
+      checks.push(`this.${fnameSafe} === null`)
+    } else {
+      const t = typeFor(f, int64Mode)
+      switch (t) {
+        case 'string': checks.push(`this.${fnameSafe} === ''`); break
+        case 'number': checks.push(`this.${fnameSafe} === 0`); break
+        case 'bigint': checks.push(`this.${fnameSafe} === 0n`); break
+        case 'boolean': checks.push(`this.${fnameSafe} === false`); break
+        case 'Uint8Array': checks.push(`this.${fnameSafe}.length === 0`); break
+        default: checks.push(`this.${fnameSafe} === null`)
+      }
+    }
+  }
+  for (const g of oneofs) {
+    checks.push(`this.${g.name} === undefined`)
+  }
+  checks.push(`this.unknownFields.isEmpty()`)
+  if (checks.length <= 3) {
+    lines.push(`    return ${checks.join(' && ')}`)
+  } else {
+    lines.push(`    return ${checks[0]}`)
+    for (let i = 1; i < checks.length; i++) {
+      lines.push(`           && ${checks[i]}`)
+    }
+  }
+  lines.push(`  }`)
   if (jsonOn) {
     const fullNoDot = (msg.fullName||'').replace(/^\./,'')
     const isTimestamp = (fullNoDot === 'google.protobuf.Timestamp')
@@ -538,8 +1087,8 @@ function renderMessage(pkgDir, pkgName, msg, int64Mode, packedOn, docsOn, omitDe
     const structAlias = (aliasMap.get('google.protobuf.Struct') && aliasMap.get('google.protobuf.Struct').local) || 'Struct'
     const listAlias = (aliasMap.get('google.protobuf.ListValue') && aliasMap.get('google.protobuf.ListValue').local) || 'ListValue'
     const valueAlias = (aliasMap.get('google.protobuf.Value') && aliasMap.get('google.protobuf.Value').local) || 'Value'
-    lines.push('  static toJson(m: ' + className + '): object {')
     if (isTimestamp) {
+      lines.push('  static toJson(m: ' + className + '): string {')
       lines.push('    return util.timestampToJson(m.seconds as bigint, (m.nanos as number) ?? 0)')
       lines.push('  }')
       lines.push('  static fromJson(j: any): ' + className + ' {')
@@ -547,6 +1096,7 @@ function renderMessage(pkgDir, pkgName, msg, int64Mode, packedOn, docsOn, omitDe
       lines.push('    return new ' + className + '({ seconds: t.seconds, nanos: t.nanos })')
       lines.push('  }')
     } else if (isDuration) {
+      lines.push('  static toJson(m: ' + className + '): string {')
       lines.push('    return util.durationToJson(m.seconds as bigint, (m.nanos as number) ?? 0)')
       lines.push('  }')
       lines.push('  static fromJson(j: any): ' + className + ' {')
@@ -554,278 +1104,116 @@ function renderMessage(pkgDir, pkgName, msg, int64Mode, packedOn, docsOn, omitDe
       lines.push('    return new ' + className + '({ seconds: t.seconds, nanos: t.nanos })')
       lines.push('  }')
     } else if (isAny) {
-      lines.push('    const av = m as { [key: string]: string | number | boolean | null | object | Uint8Array }')
-      lines.push('    return { typeUrl: String(av["type_url"]), value: util.encodeBase64(av["value"] as Uint8Array) }')
+      lines.push('  static toJson(m: ' + className + '): {typeUrl: string, value: string} {')
+      lines.push('    const av = m as { type_url: string, value: Uint8Array }')
+      lines.push('    return { typeUrl: av.type_url, value: util.encodeBase64(av.value) }')
       lines.push('  }')
-      lines.push('  static fromJson(j: object): ' + className + ' {')
-      lines.push('    return new ' + className + '({ [' + JSON.stringify('type_url') + ']: String((j as { typeUrl: string }).typeUrl), [' + JSON.stringify('value') + ']: util.decodeBase64(String((j as { value: string }).value)) })')
+      lines.push('  static fromJson(j: {typeUrl: string, value: string}): ' + className + ' {')
+      lines.push('    return new ' + className + '({ type_url: j.typeUrl, value: util.decodeBase64(j.value) })')
       lines.push('  }')
     } else if (isStruct) {
-      lines.push('    const o: Record<string, string | number | boolean | null | object | Array<string | number | boolean | null | object>> = {}')
-      lines.push('    const mp = (m as { [key: string]: Map<string, ' + valueAlias + '> | undefined })["fields"] as Map<string, ' + valueAlias + '>')
-      lines.push('    if (mp) { for (const [k,v] of mp.entries()) { o[String(k)] = ' + valueAlias + '.toJson(v) as object } }')
+      lines.push('  static toJson(m: ' + className + '): Record<string, Object> {')
+      lines.push('    const o: Record<string, Object> = {}')
+      lines.push('    const mp = (m as { fields?: Map<string, ' + valueAlias + '> }).fields')
+      lines.push('    if (mp) { for (const [k,v] of mp.entries()) { o[k] = ' + valueAlias + '.toJson(v) } }')
       lines.push('    return o')
       lines.push('  }')
-      lines.push('  static fromJson(j: object): ' + className + ' {')
+      lines.push('  static fromJson(j: Record<string, Object>): ' + className + ' {')
       lines.push('    const fields: Map<string, ' + valueAlias + '> = new Map()')
-      lines.push('    if (j) for (const k of Object.keys(j)) fields.set(k, ' + valueAlias + '.fromJson((j as Record<string, object>)[k]))')
-      lines.push('    return new ' + className + '({ [' + JSON.stringify('fields') + ']: fields })')
+      lines.push('    if (j) for (const k of Object.keys(j)) fields.set(k, ' + valueAlias + '.fromJson(j[k]))')
+      lines.push('    return new ' + className + '({ fields: fields })')
       lines.push('  }')
     } else if (isValue) {
-      lines.push('    const vv = m as { [key: string]: string | number | boolean | null | object }')
-      lines.push('    if (vv["null_value"] !== undefined) return null')
-      lines.push('    if (vv["number_value"] !== undefined) return vv["number_value"] as number')
-      lines.push('    if (vv["string_value"] !== undefined) return vv["string_value"] as string')
-      lines.push('    if (vv["bool_value"] !== undefined) return vv["bool_value"] as boolean')
-      lines.push('    if (vv["struct_value"] !== undefined) return ' + structAlias + '.toJson(vv["struct_value"] as object)')
-      lines.push('    if (vv["list_value"] !== undefined) return ' + listAlias + '.toJson(vv["list_value"] as Array<string | number | boolean | null | object>)')
+      lines.push('  static toJson(m: ' + className + '): any {')
+      lines.push('    const vv = m as Object')
+      lines.push('    if (vv.null_value !== undefined) return null')
+      lines.push('    if (vv.number_value !== undefined) return vv.number_value')
+      lines.push('    if (vv.string_value !== undefined) return vv.string_value')
+      lines.push('    if (vv.bool_value !== undefined) return vv.bool_value')
+      lines.push('    if (vv.struct_value !== undefined) return ' + structAlias + '.toJson(vv.struct_value)')
+      lines.push('    if (vv.list_value !== undefined) return ' + listAlias + '.toJson(vv.list_value)')
       lines.push('    return null')
       lines.push('  }')
-      lines.push('  static fromJson(j: string | number | boolean | null | object | Array<string | number | boolean | null | object>): ' + className + ' {')
-      lines.push('    if (j === null) return new ' + className + '({ [' + JSON.stringify('null_value') + ']: 0 })')
-      lines.push('    if (typeof j === "number") return new ' + className + '({ [' + JSON.stringify('number_value') + ']: j })')
-      lines.push('    if (typeof j === "string") return new ' + className + '({ [' + JSON.stringify('string_value') + ']: j })')
-      lines.push('    if (typeof j === "boolean") return new ' + className + '({ [' + JSON.stringify('bool_value') + ']: j })')
-      lines.push('    if (Array.isArray(j)) return new ' + className + '({ [' + JSON.stringify('list_value') + ']: ' + listAlias + '.fromJson(j as Array<string | number | boolean | null | object>) })')
-      lines.push('    return new ' + className + '({ [' + JSON.stringify('struct_value') + ']: ' + structAlias + '.fromJson(j as { [key: string]: string | number | boolean | null | object | Array<string | number | boolean | null | object> }) })')
+      lines.push('  static fromJson(j: any): ' + className + ' {')
+      lines.push('    if (j === null) return new ' + className + '({ null_value: 0 })')
+      lines.push('    if (typeof j === "number") return new ' + className + '({ number_value: j })')
+      lines.push('    if (typeof j === "string") return new ' + className + '({ string_value: j })')
+      lines.push('    if (typeof j === "boolean") return new ' + className + '({ bool_value: j })')
+      lines.push('    if (Array.isArray(j)) return new ' + className + '({ list_value: ' + listAlias + '.fromJson(j) })')
+      lines.push('    return new ' + className + '({ struct_value: ' + structAlias + '.fromJson(j) })')
       lines.push('  }')
     } else if (isListValue) {
-      lines.push('    const arr: Array<string | number | boolean | null | object> = []')
-      lines.push('    const lv = m as { [key: string]: Array<' + valueAlias + '> | undefined }')
-      lines.push('    for (const v of (lv["values"] ?? []) as Array<' + valueAlias + '>) arr.push(' + valueAlias + '.toJson(v))')
+      lines.push('  static toJson(m: ' + className + '): Array<Object> {')
+      lines.push('    const arr: Array<Object> = []')
+      lines.push('    const lv = (m as { values?: Array<' + valueAlias + '> }).values')
+      lines.push('    if (lv) for (const v of lv) arr.push(' + valueAlias + '.toJson(v))')
       lines.push('    return arr')
       lines.push('  }')
-      lines.push('  static fromJson(j: Array<string | number | boolean | null | object>): ' + className + ' {')
+      lines.push('  static fromJson(j: Array<Object>): ' + className + ' {')
       lines.push('    const values: Array<' + valueAlias + '> = []')
-      lines.push('    if (Array.isArray(j)) for (const v of j as Array<string | number | boolean | null | object>) values.push(' + valueAlias + '.fromJson(v))')
-      lines.push('    return new ' + className + '({ [' + JSON.stringify('values') + ']: values })')
+      lines.push('    if (Array.isArray(j)) for (const v of j) values.push(' + valueAlias + '.fromJson(v))')
+      lines.push('    return new ' + className + '({ values: values })')
       lines.push('  }')
     } else if (isFieldMask) {
-      lines.push('    const fm = m as { [key: string]: Array<string> | undefined }')
-      lines.push('    const paths = (fm["paths"] ?? []) as Array<string>')
+      lines.push('  static toJson(m: ' + className + '): string {')
+      lines.push('    const fm = (m as { paths?: Array<string> }).paths')
+      lines.push('    const paths = fm ?? []')
       lines.push('    return paths.join(",")')
       lines.push('  }')
       lines.push('  static fromJson(j: string): ' + className + ' {')
       lines.push('    const s = String(j)')
-      lines.push('    const arr = s.length ? s.split(',').map(x=> x.trim()).filter(x=> x.length>0) : []')
-      lines.push('    return new ' + className + '({ [' + JSON.stringify('paths') + ']: arr })')
+      lines.push('    const arr = s.length ? s.split(",").map(x=> x.trim()).filter(x=> x.length>0) : []')
+      lines.push('    return new ' + className + '({ paths: arr })')
       lines.push('  }')
     } else if (isStringValue) {
-      lines.push('    return (m as { value?: string }).value as string')
+      lines.push('  static toJson(m: ' + className + '): string {')
+      lines.push('    return (m as { value?: string }).value ?? ""')
       lines.push('  }')
       lines.push('  static fromJson(j: string): ' + className + ' {')
       lines.push('    return new ' + className + '({ value: String(j) })')
       lines.push('  }')
     } else if (isBoolValue) {
-      lines.push('    return (m as { value?: boolean }).value as boolean')
+      lines.push('  static toJson(m: ' + className + '): boolean {')
+      lines.push('    return (m as { value?: boolean }).value ?? false')
       lines.push('  }')
       lines.push('  static fromJson(j: boolean): ' + className + ' {')
       lines.push('    return new ' + className + '({ value: Boolean(j) })')
       lines.push('  }')
     } else if (isBytesValue) {
-      lines.push('    return util.encodeBase64((m as { value?: Uint8Array }).value as Uint8Array)')
+      lines.push('  static toJson(m: ' + className + '): string {')
+      lines.push('    return util.encodeBase64((m as { value?: Uint8Array }).value ?? new Uint8Array(0))')
       lines.push('  }')
       lines.push('  static fromJson(j: string): ' + className + ' {')
       lines.push('    return new ' + className + '({ value: util.decodeBase64(String(j)) })')
       lines.push('  }')
     } else if (isDoubleValue || isFloatValue) {
-      lines.push('    return Number((m as { value?: number }).value)')
+      lines.push('  static toJson(m: ' + className + '): number {')
+      lines.push('    return Number((m as { value?: number }).value ?? 0)')
       lines.push('  }')
       lines.push('  static fromJson(j: number): ' + className + ' {')
       lines.push('    return new ' + className + '({ value: Number(j) })')
       lines.push('  }')
     } else if (isInt32Value || isUInt32Value) {
-      lines.push('    return Number((m as { value?: number }).value)')
+      lines.push('  static toJson(m: ' + className + '): number {')
+      lines.push('    return Number((m as { value?: number }).value ?? 0)')
       lines.push('  }')
       lines.push('  static fromJson(j: number): ' + className + ' {')
       lines.push('    return new ' + className + '({ value: Number(j) })')
       lines.push('  }')
     } else if (isInt64Value || isUInt64Value) {
-      lines.push('    return ' + (int64Mode === 'number' ? 'Number((m as { value?: number }).value)' : '(m as { value?: bigint }).value!.toString()') )
+      lines.push('  static toJson(m: ' + className + '): ' + (int64Mode === 'number' ? 'number' : 'string') + ' {')
+      lines.push('    return ' + (int64Mode === 'number' ? 'Number((m as { value?: number }).value ?? 0)' : '(m as { value?: bigint }).value?.toString() ?? "0"') )
       lines.push('  }')
       lines.push('  static fromJson(j: ' + (int64Mode === 'number' ? 'number' : 'string') + '): ' + className + ' {')
       lines.push('    return new ' + className + '({ value: ' + (int64Mode === 'number' ? 'Number(j)' : 'BigInt(String(j))') + ' })')
       lines.push('  }')
     } else {
-      lines.push('    const o: Record<string, string | number | boolean | null | object | Array<string | number | boolean | null | object>> = {}')
-      for (const f of fields) {
-        const fname = f.name
-        const fnameSafe = safeIdent(fname)
-        const alias = f.resolvedType ? (aliasMap.get((f.resolvedType.fullName||'').replace(/^\./,''))?.local || f.resolvedType.name) : undefined
-        if (f.map) {
-          lines.push(`    if (m.${fnameSafe}) { const mo: Record<string, string | number | boolean | null | object | Array<string | number | boolean | null | object>> = {}; for (const [k,v] of m.${fnameSafe}.entries()) {`)
-          lines.push('      const ks = String(k)')
-          if (f.resolvedType && !(f.resolvedType instanceof protobuf.Enum)) {
-            lines.push(`      mo[ks] = ${alias}.toJson(v) as object`)
-          } else {
-            switch (f.type) {
-              case 'bytes':
-                lines.push(`      mo[ks] = util.encodeBase64(v as Uint8Array)`)
-                break
-              case 'int64':
-              case 'sint64':
-              case 'fixed64':
-              case 'sfixed64':
-              case 'uint64':
-                lines.push(int64Mode === 'number' ? `      mo[ks] = v as number` : `      mo[ks] = (v as bigint).toString()`)
-                break
-              default:
-                if (f.resolvedType && (f.resolvedType instanceof protobuf.Enum) && jsonEnumMode === 'names') {
-                  lines.push(`      mo[ks] = ${alias}_JSON_N2S.get(v as number) ?? String(v as number)`)
-                } else {
-                  lines.push('      mo[ks] = v')
-                }
-            }
-          }
-          lines.push('    } o[' + JSON.stringify(fname) + '] = mo }')
-        } else if (f.repeated) {
-          lines.push(`    if (m.${fnameSafe} && m.${fnameSafe}.length > 0) { o[${JSON.stringify(fname)}] = m.${fnameSafe}.map((v)=>{`)
-          if (f.resolvedType && !(f.resolvedType instanceof protobuf.Enum)) {
-            lines.push(`      return ${alias}.toJson(v)`)
-          } else {
-            switch (f.type) {
-              case 'bytes':
-                lines.push('      return util.encodeBase64(v as Uint8Array)')
-                break
-              case 'int64':
-              case 'sint64':
-              case 'fixed64':
-              case 'sfixed64':
-              case 'uint64':
-                lines.push(int64Mode === 'number' ? '      return v as number' : '      return (v as bigint).toString()')
-                break
-              default:
-                if (f.resolvedType && (f.resolvedType instanceof protobuf.Enum) && jsonEnumMode === 'names') {
-                  lines.push(`      return ${alias}_JSON_N2S.get(v as number) ?? String(v as number)`)
-                } else {
-                  lines.push('      return v')
-                }
-            }
-          }
-          lines.push('    }) }')
-        } else {
-          lines.push(`    if (m.${fnameSafe} !== undefined) {`)
-          if (f.resolvedType && !(f.resolvedType instanceof protobuf.Enum)) {
-            lines.push(`      o[${JSON.stringify(fname)}] = ${alias}.toJson(m.${fnameSafe}) as object`)
-          } else {
-            switch (f.type) {
-              case 'bytes':
-                lines.push(`      o[${JSON.stringify(fname)}] = util.encodeBase64(m.${fnameSafe} as Uint8Array)`)
-                break
-              default:
-                if (f.resolvedType && (f.resolvedType instanceof protobuf.Enum) && jsonEnumMode === 'names') {
-                  lines.push(`      o[${JSON.stringify(fname)}] = ${alias}_JSON_N2S.get(m.${fnameSafe} as number) ?? String(m.${fnameSafe} as number)`)
-                } else if (['int64','sint64','fixed64','sfixed64','uint64'].includes(f.type)) {
-                  lines.push(int64Mode === 'number' ? `      o[${JSON.stringify(fname)}] = m.${fnameSafe} as number` : `      o[${JSON.stringify(fname)}] = (m.${fnameSafe} as bigint).toString()`)
-                } else {
-                  lines.push(`      o[${JSON.stringify(fname)}] = m.${fnameSafe}`)
-                }
-            }
-          }
-          lines.push('    }')
-        }
-      }
-      for (const g of oneofs) {
-        lines.push(`    if (m.${g.name}) {`)
-        lines.push(`      switch (m.${g.name}.kind) {`)
-        for (const n of g.names) {
-          const f = msg.fields[n]
-          lines.push(`        case '${n}': { o[${JSON.stringify(n)}] = m.${g.name}.${n} as ${typeFor(f, int64Mode)}; break }`)
-        }
-        lines.push('      }')
-        lines.push('    }')
-      }
-      lines.push('    return o')
-      lines.push('  }')
-      lines.push('  static fromJson(j: object): ' + className + ' {')
-      const initParts = []
-      for (const f of fields) {
-        const fname = f.name
-        const fnameSafe = safeIdent(fname)
-        const alias = f.resolvedType ? (aliasMap.get((f.resolvedType.fullName||'').replace(/^\./,''))?.local || f.resolvedType.name) : undefined
-        if (f.map) {
-          lines.push(`    const ${fnameSafe}: ${f.map ? `Map<${mapKeyType(f, int64Mode)}, ${localType(f)}>` : ''} = new Map()`) 
-          lines.push(`    if (j && (j[${JSON.stringify(fname)}] as object)) { for (const k of Object.keys(j[${JSON.stringify(fname)}] as object)) {`)
-          if (f.resolvedType && !(f.resolvedType instanceof protobuf.Enum)) {
-            lines.push(`      ${fnameSafe}.set(k as ${mapKeyType(f, int64Mode)}, ${alias}.fromJson((j[${JSON.stringify(fname)}] as Record<string, object>)[k]))`)
-          } else {
-            switch (f.type) {
-              case 'bytes':
-                lines.push(`      ${fnameSafe}.set(k as ${mapKeyType(f, int64Mode)}, util.decodeBase64(String((j[${JSON.stringify(fname)}] as Record<string, string>)[k])))`)
-                break
-              default:
-                if (f.resolvedType && (f.resolvedType instanceof protobuf.Enum)) {
-                  lines.push(`      { const vv: string | number = (j[${JSON.stringify(fname)}] as Record<string, string | number>)[k]; ${fnameSafe}.set(k as ${mapKeyType(f, int64Mode)}, ${jsonEnumMode === 'accept-both' ? `typeof vv === 'number' ? vv as ${alias} : ${alias}_JSON_S2N.get(String(vv)) as ${alias}` : (jsonEnumMode === 'names' ? `${alias}_JSON_S2N.get(String(vv)) as ${alias}` : `Number(vv) as ${alias}`)} ) }`)
-                } else if (['int64','sint64','fixed64','sfixed64','uint64'].includes(f.type)) {
-                  lines.push(int64Mode === 'number' ? `      ${fnameSafe}.set(k as ${mapKeyType(f, int64Mode)}, Number((j[${JSON.stringify(fname)}] as Record<string, number>)[k]))` : `      ${fnameSafe}.set(k as ${mapKeyType(f, int64Mode)}, BigInt(String((j[${JSON.stringify(fname)}] as Record<string, string>)[k])))`)
-                } else {
-                  lines.push(`      ${fnameSafe}.set(k as ${mapKeyType(f, int64Mode)}, (j[${JSON.stringify(fname)}] as Record<string, ${localType(f)} >)[k] as ${localType(f)})`)
-                }
-                break
-            }
-          }
-          lines.push('    } }')
-          initParts.push(`${fnameSafe}: ${fnameSafe}`)
-        } else if (f.repeated) {
-          lines.push(`    const ${fnameSafe}: Array<${localType(f)}> = []`)
-          lines.push(`    if (j && Array.isArray(j[${JSON.stringify(fname)}])) {`)
-          if (f.resolvedType && !(f.resolvedType instanceof protobuf.Enum)) {
-            lines.push(`      for (const v of (j[${JSON.stringify(fname)}] as Array<object>)) ${fnameSafe}.push(${alias}.fromJson(v))`)
-          } else {
-            switch (f.type) {
-              case 'bytes':
-                lines.push(`      for (const v of (j[${JSON.stringify(fname)}] as Array<string>)) ${fnameSafe}.push(util.decodeBase64(String(v)))`)
-                break
-              default:
-                if (f.resolvedType && (f.resolvedType instanceof protobuf.Enum)) {
-                  if (jsonEnumMode === 'accept-both') lines.push(`      for (const v of (j[${JSON.stringify(fname)}] as Array<string | number>)) ${fnameSafe}.push((typeof v === 'number' ? v as ${alias} : ${alias}_JSON_S2N.get(String(v)) as ${alias}))`)
-                  else if (jsonEnumMode === 'names') lines.push(`      for (const v of (j[${JSON.stringify(fname)}] as Array<string>)) ${fnameSafe}.push(${alias}_JSON_S2N.get(String(v)) as ${alias})`)
-                  else lines.push(`      for (const v of (j[${JSON.stringify(fname)}] as Array<number>)) ${fnameSafe}.push(Number(v) as ${alias})`)
-                } else if (['int64','sint64','fixed64','sfixed64','uint64'].includes(f.type)) {
-                  lines.push(int64Mode === 'number' ? `      for (const v of (j[${JSON.stringify(fname)}] as Array<number>)) ${fnameSafe}.push(Number(v))` : `      for (const v of (j[${JSON.stringify(fname)}] as Array<string>)) ${fnameSafe}.push(BigInt(String(v)))`)
-                } else {
-                  lines.push(`      for (const v of (j[${JSON.stringify(fname)}] as Array<${typeFor(f, int64Mode)}>)) ${fnameSafe}.push(v as ${typeFor(f, int64Mode)})`)
-                }
-                break
-            }
-          }
-          lines.push('    }')
-          initParts.push(`${fnameSafe}: ${fnameSafe}`)
-        } else {
-          if (f.resolvedType && !(f.resolvedType instanceof protobuf.Enum)) {
-            lines.push(`    const ${fnameSafe} = j && (j[${JSON.stringify(fname)}] as object) !== undefined ? ${alias}.fromJson(j[${JSON.stringify(fname)}] as object) : undefined`)
-          } else {
-            switch (f.type) {
-              case 'bytes':
-                lines.push(`    const ${fnameSafe} = j && (j[${JSON.stringify(fname)}] as string) !== undefined ? util.decodeBase64(String(j[${JSON.stringify(fname)}] as string)) : undefined`)
-                break
-              default:
-                if (f.resolvedType && (f.resolvedType instanceof protobuf.Enum)) {
-                  if (jsonEnumMode === 'accept-both') lines.push(`    const ${fnameSafe} = j && (j[${JSON.stringify(fname)}] as (string | number)) !== undefined ? ((typeof (j[${JSON.stringify(fname)}] as (string | number)) === 'number' ? j[${JSON.stringify(fname)}] as ${alias} : ${alias}_JSON_S2N.get(String(j[${JSON.stringify(fname)}] as string)) as ${alias})) : undefined`)
-                  else if (jsonEnumMode === 'names') lines.push(`    const ${fnameSafe} = j && (j[${JSON.stringify(fname)}] as string) !== undefined ? (${alias}_JSON_S2N.get(String(j[${JSON.stringify(fname)}] as string))) as ${alias} : undefined`)
-                  else lines.push(`    const ${fnameSafe} = j && (j[${JSON.stringify(fname)}] as number) !== undefined ? Number(j[${JSON.stringify(fname)}] as number) as ${alias} : undefined`)
-                } else if (['int64','sint64','fixed64','sfixed64','uint64'].includes(f.type)) {
-                  lines.push(int64Mode === 'number' ? `    const ${fnameSafe} = j && (j[${JSON.stringify(fname)}] as number) !== undefined ? Number(j[${JSON.stringify(fname)}] as number) : undefined` : `    const ${fnameSafe} = j && (j[${JSON.stringify(fname)}] as string) !== undefined ? BigInt(String(j[${JSON.stringify(fname)}] as string)) : undefined`)
-                } else {
-                  lines.push(`    const ${fnameSafe} = j && j[${JSON.stringify(fname)}] !== undefined ? (j[${JSON.stringify(fname)}] as ${typeFor(f, int64Mode)}) : undefined`)
-                }
-                break
-            }
-          }
-          initParts.push(`${fnameSafe}: ${fnameSafe}`)
-        }
-      }
-      for (const g of oneofs) {
-        lines.push(`    let ${g.name}: any = undefined`)
-        lines.push(`    if (j) {`)
-        for (const n of g.names) {
-          lines.push(`      if (j[${JSON.stringify(n)}] !== undefined) ${g.name} = { kind: ${JSON.stringify(n)}, ${n}: j[${JSON.stringify(n)}] }`)
-        }
-        lines.push('    }')
-        initParts.push(`${g.name}: ${g.name}`)
-      }
-      lines.push('    return new ' + className + '({ ' + initParts.join(', ') + ' })')
-      lines.push('  }')
+      // Generate ArkTS-compatible toJson and fromJson methods
+      const toJsonLines = generateToJsonMethod(className, fields, oneofs, int64Mode, aliasMap, jsonEnumMode, msg)
+      lines.push(...toJsonLines)
+      lines.push('')
+      const fromJsonLines = generateFromJsonMethod(className, fields, oneofs, int64Mode, aliasMap, jsonEnumMode, msg)
+      lines.push(...fromJsonLines)
     }
   }
   lines.push('}\n')
@@ -1183,7 +1571,22 @@ async function main() {
     const rtSrc = path.join(process.cwd(), 'runtime', 'arkpb')
     const rtDst = path.join(opts.out, opts.runtimeDir)
     ensureDir(rtDst)
-    for (const f of ['index.ets','Reader.ets','Writer.ets','RpcTransport.ets','util.ets']) {
+    // Copy all runtime files
+    const runtimeFiles = [
+      'index.ets',
+      'Message.ets',
+      'Visitor.ets',
+      'UnknownFields.ets',
+      'BinaryEncodingVisitor.ets',
+      'JsonEncodingVisitor.ets',
+      'MessageRegistry.ets',
+      'MessageUtils.ets',
+      'Reader.ets',
+      'Writer.ets',
+      'RpcTransport.ets',
+      'util.ets'
+    ]
+    for (const f of runtimeFiles) {
       const s = path.join(rtSrc, f)
       if (fs.existsSync(s)) fs.copyFileSync(s, path.join(rtDst, f))
     }
@@ -1324,19 +1727,20 @@ async function main() {
     walk(root, (obj) => {
       const pkgName = pkgFromObj(obj)
       const segs = packageSegmentsFromObj(obj)
+      const fullPkgName = segs.join('.')
       const pkgDir = outBaseDirForSegments(opts, segs)
       ensureDir(pkgDir)
       ensureDir(path.join(pkgDir, 'messages'))
       ensureDir(path.join(pkgDir, 'enums'))
       ensureDir(path.join(pkgDir, 'services'))
-      if (!pkgDirs.has(pkgName)) {
-        pkgDirs.add(pkgName)
-        pkgIndex.set(pkgName, { messages: [], enums: [], services: [] })
+      if (!pkgDirs.has(fullPkgName)) {
+        pkgDirs.add(fullPkgName)
+        pkgIndex.set(fullPkgName, { messages: [], enums: [], services: [] })
       }
       if (obj instanceof protobuf.Type) {
         const code = renderMessage(pkgDir, pkgName, obj, opts.int64, opts.packed === 'on', opts.docs === 'on', opts.omitDefaults === 'on', opts.json === 'on', commentOfGlobal, opts.jsonEnum, opts.jsonStrict, opts)
         fs.writeFileSync(path.join(pkgDir, 'messages', obj.name + '.ets'), code)
-        pkgIndex.get(pkgName).messages.push(obj.name)
+        pkgIndex.get(fullPkgName).messages.push(obj.name)
       } else if (obj instanceof protobuf.Enum) {
         const enumLines = []
         if (opts.docs === 'on') enumLines.push(...formatDoc(commentOfGlobal((obj.fullName||'').replace(/^\./,'')) || obj.comment))
@@ -1353,7 +1757,7 @@ async function main() {
         enumLines.push('}')
         enumLines.push('')
         fs.writeFileSync(path.join(pkgDir, 'enums', obj.name + '.ets'), enumLines.join('\n'))
-        pkgIndex.get(pkgName).enums.push(obj.name)
+        pkgIndex.get(fullPkgName).enums.push(obj.name)
       } else if (obj instanceof protobuf.Service) {
         const svcName = obj.name
         const methods = Object.entries(obj.methods).map(([n,m]) => ({ n, m }))
@@ -1411,7 +1815,7 @@ async function main() {
         }
         codeLines.push('}')
         fs.writeFileSync(path.join(pkgDir, 'services', svcName + '.ets'), codeLines.join('\n'))
-        pkgIndex.get(pkgName).services.push(svcName)
+        pkgIndex.get(fullPkgName).services.push(svcName)
       }
     })
     function mergeIndex(idxPath, lines) {
@@ -1419,25 +1823,34 @@ async function main() {
       const merged = Array.from(new Set(prev.concat(lines))).join('\n') + '\n'
       fs.writeFileSync(idxPath, merged)
     }
-    for (const pkgName of pkgDirs) {
-      const pkgDir = path.join(opts.out, pkgName)
-      const index = pkgIndex.get(pkgName)
+    for (const fullPkgName of pkgDirs) {
+      const segs = fullPkgName.split('.')
+      const pkgDir = outBaseDirForSegments(opts, segs)
+      const index = pkgIndex.get(fullPkgName)
       const enumsLines = []
       const messagesLines = []
       const servicesLines = []
       if (index.enums.length) {
-        for (const e of index.enums.sort()) enumsLines.push(`export * from './enums/${e}'`)
+        for (const e of index.enums.sort()) enumsLines.push(`export * from './${e}'`)
+        ensureDir(path.join(pkgDir, 'enums'))
+        mergeIndex(path.join(pkgDir, 'enums', 'index.ets'), enumsLines)
       }
       if (index.messages.length) {
-        for (const m of index.messages.sort()) messagesLines.push(`export * from './messages/${m}'`)
+        for (const m of index.messages.sort()) messagesLines.push(`export * from './${m}'`)
+        ensureDir(path.join(pkgDir, 'messages'))
+        mergeIndex(path.join(pkgDir, 'messages', 'index.ets'), messagesLines)
       }
       if (index.services.length) {
-        for (const s of index.services.sort()) servicesLines.push(`export * from './services/${s}'`)
+        for (const s of index.services.sort()) servicesLines.push(`export * from './${s}'`)
+        ensureDir(path.join(pkgDir, 'services'))
+        mergeIndex(path.join(pkgDir, 'services', 'index.ets'), servicesLines)
       }
-      mergeIndex(path.join(pkgDir, 'index.enums.ets'), enumsLines)
-      mergeIndex(path.join(pkgDir, 'index.messages.ets'), messagesLines)
-      mergeIndex(path.join(pkgDir, 'index.services.ets'), servicesLines)
-      mergeIndex(path.join(pkgDir, 'index.ets'), [`export * from './index.enums'`, `export * from './index.messages'`, `export * from './index.services'`])
+      
+      const lines = []
+      if (index.enums.length) lines.push("export * from './enums'")
+      if (index.messages.length) lines.push("export * from './messages'")
+      if (index.services.length) lines.push("export * from './services'")
+      mergeIndex(path.join(pkgDir, 'index.ets'), lines)
     }
     if (opts.namespaceAsFile === 'on') {
       function buildIndexesRecursive(dir) {
@@ -1450,9 +1863,8 @@ async function main() {
           buildIndexesRecursive(path.join(dir, sd))
         }
         if (lines.length) {
-          const out = lines.join('\n') + '\n'
           const idxPath = path.join(dir, 'index.ets')
-          fs.writeFileSync(idxPath, out)
+          mergeIndex(idxPath, lines)
         }
       }
       buildIndexesRecursive(opts.out)

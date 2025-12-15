@@ -3,13 +3,51 @@
  *
  * Implements varint/zigzag and fixed-width primitives, plus length-delimited
  * string/bytes. Maintains cursor position for sequential decoding.
+ *
+ * Version 2.0 - 增强功能：
+ * - 递归深度保护（防止栈溢出攻击）
+ * - view() 方法（用于获取未知字段的原始数据）
  */
 import { decodeUTF8 } from './util'
 export class Reader {
   private b: Uint8Array
   pos: number
   len: number
-  constructor(buf: Uint8Array) { this.b = buf; this.pos = 0; this.len = buf.length }
+
+  // 递归深度保护
+  private recursionDepth: number = 0
+  private readonly maxRecursionDepth: number = 100
+
+  constructor(buf: Uint8Array) {
+    this.b = buf
+    this.pos = 0
+    this.len = buf.length
+  }
+
+  /**
+   * 增加递归深度
+   * @throws 如果超过最大递归深度
+   */
+  incrementRecursionDepth(): void {
+    this.recursionDepth++
+    if (this.recursionDepth > this.maxRecursionDepth) {
+      throw new Error(`Message nesting depth exceeds limit: ${this.maxRecursionDepth}`)
+    }
+  }
+
+  /**
+   * 减少递归深度
+   */
+  decrementRecursionDepth(): void {
+    this.recursionDepth--
+  }
+
+  /**
+   * 获取当前递归深度
+   */
+  getRecursionDepth(): number {
+    return this.recursionDepth
+  }
   /** Read unsigned varint32 (returns uint32) */
   uint32(): number {
     let x = 0, s = 0
@@ -76,5 +114,25 @@ export class Reader {
       case 5: this.pos += 4; break
       default: throw new Error('invalid wire type')
     }
+  }
+
+  /**
+   * 获取原始字节数据（用于保存未知字段）
+   *
+   * 返回 [start, end) 范围的字节数据（不包含 end）
+   *
+   * @param start 起始位置（包含）
+   * @param end 结束位置（不包含）
+   * @returns 原始字节切片
+   *
+   * 使用示例：
+   * ```typescript
+   * const start = reader.pos
+   * reader.skipType(wireType)
+   * const unknownFieldData = reader.view(start, reader.pos)
+   * ```
+   */
+  view(start: number, end: number): Uint8Array {
+    return this.b.subarray(start, end)
   }
 }
